@@ -1,7 +1,7 @@
 import frappe
 from frappe.model.document import Document
 
-from logicx_biz.logicx_hr.doctype.enquiry.enquiry import open_on_job_activity
+from logicx_biz.logicx_hr.doctype.enquiry.enquiry import OPENED_JOB_TYPES, open_on_job_activity
 from logicx_biz.logicx_hr.doctype.job_summary.job_summary import update_job_summary
 
 # the fields its count in Job Summary goes by
@@ -13,8 +13,8 @@ class JobActivity(Document):
 		# on insert too, when every field counts as changed
 		if any(self.has_value_changed(fieldname) for fieldname in SUMMARY_FIELDS):
 			update_job_summary(self)
-			if self.job_type == "Enquiry":
-				open_on_job_activity(self.job_id)
+			if self.job_type in OPENED_JOB_TYPES:
+				open_on_job_activity(self.job_id, self.job_type)
 
 	def after_delete(self):
 		update_job_summary(self)

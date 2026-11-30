@@ -11,6 +11,52 @@ a number make one build, dated by its last commit. A version opens with
 **Database Changes** when `bench migrate` changes tables, columns, indexes or
 data for it: what the model sync does, and what each patch does.
 
+## [0.1.125] - 2026-11-30
+
+### Database Changes
+
+- **New table `tabJob Task`** (Mobile, Customer, Title, List in, Assigned To,
+  Task Details, Due Date, Priority, Lead By, Date, Status).
+- **Patch `replace_task_job_type_with_job_task`** (post_model_sync) creates
+  the "Job Task" Job Type at the "Task" one's idx, so it takes Task's place in
+  the picker. The "Task" Job Type is deleted on a site with no Job Activity,
+  Comments, Estimate, Execution, Location, Attachment or Summary rows against
+  it; otherwise it is kept, out of the picker, and the patch prints how many
+  rows there are.
+
+### Added
+
+- **Job Task** -- logicx_biz's own task, named `T<n>`, which logicx-front calls
+  a Task. It has an Enquiry's fields, as an Enquiry has them: Mobile (a Link to
+  Mobile Contact, optional here), Customer, Title, List in (Enquiry Group),
+  Assigned To, Task Details (in place of Enquiry Details), the hidden Due Date
+  and Priority, and Lead By, Date and Status (Enquiry Status, "New" by
+  default); not its WhatsApp button, Company Name, Address or Status Details.
+  Lead By is filled in with the user's Employee on save. TM User and TM Admin
+  have Enquiry's permissions on it. Its form has the Activity button.
+- **`task_view.get_task_list(tab)`** -- the logged-in user's open Job Tasks
+  (`tab` "jobs", by Assigned To, or "leads", by Lead By), for logicx-front's
+  Task Jobs and Task Leads lists and CRM dashboard. It answers as
+  `enquiry_view.get_enquiry_list` does, from the same query on Job Task:
+  `employee`, `employee_name`, `rows` newest first with their Status Group
+  and Job Summary counts, and `more` past 500; `employee` null when no
+  Employee is linked to the user. PermissionError for a user who may not read
+  Job Tasks.
+- **`task_view.get_task(name)`** -- one Job Task, for logicx-front's Task page,
+  as `enquiry_view.get_enquiry` answers for an Enquiry, with the Job Task as
+  `task` and its Task Details as `details`. DoesNotExistError when there is no
+  such Job Task, or the user may not read it.
+
+### Changed
+
+- **Job Task replaces Task as a default Job Type**: the Job Type picker on the
+  six job doctypes lists Enquiry, Duty Reporting, Job Task, Customer and
+  Supplier, and a fresh install seeds those five.
+- **A Job Activity opens its Job Task** as it does an Enquiry: a Job Task on
+  New or Re-open goes to Open when a Job Activity is added to it.
+- **Job Comments on a Job Task take its Mobile**, as those on an Enquiry do;
+  empty when the Job Task has none.
+
 ## [0.1.124] - 2026-11-23
 
 ### Added

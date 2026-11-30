@@ -132,6 +132,9 @@ the row, a row entered by hand included: `JobActivity.on_update` calls `open_on_
 `enquiry.py`. A row moved onto such an Enquiry from another job counts as added. Other Statuses and
 other Job Types are left alone, and deleting the row doesn't move the Status back.
 
+A Job Task's Status is an Enquiry Status too, so the same holds for a Job Task: `OPENED_JOB_TYPES`
+in `enquiry.py` lists the two Job Types.
+
 It writes the Status with `db_set`, not a save, so posting activity can't fail on the Enquiry's own
 validation and doesn't touch its Enquiry Daily Role rows. `modified` still changes, so a form open
 on the old Status can't overwrite it, and a Version row puts the change on the Enquiry's timeline.

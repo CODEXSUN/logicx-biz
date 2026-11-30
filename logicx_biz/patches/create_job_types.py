@@ -12,7 +12,7 @@ later through the UI get idx 0 and sort last.
 
 import frappe
 
-DEFAULT_JOB_TYPES = ["Enquiry", "Duty Reporting", "Task", "Customer", "Supplier"]
+DEFAULT_JOB_TYPES = ["Enquiry", "Duty Reporting", "Job Task", "Customer", "Supplier"]
 
 
 def execute():
@@ -24,7 +24,7 @@ def execute():
 def create_job_type(document_type, idx):
 	if frappe.db.exists("Job Type", document_type):
 		return
-	# Task, Customer and Supplier come from ERPNext; a site without the DocType would fail the link check
+	# Customer and Supplier come from ERPNext; a site without the DocType would fail the link check
 	if not frappe.db.exists("DocType", document_type):
 		print(f"Job Type: skipped {document_type}, no such DocType on this site")
 		return

@@ -1,0 +1,127 @@
+### The logged-in user's open Task Jobs ("jobs", by Assigned To) or Task Leads ("leads", by Lead By),
+	# newest first (0.1.125; logicx-front's Task Jobs and Task Leads lists and CRM dashboard), each
+	# with its Status Group and its Job Summary's counts (0 when it has none), as
+	# enquiry_view.get_enquiry_list has them. {"employee": null} when no Employee is linked.
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_hr.task_view.get_task_list?tab=jobs
+Authorization: token {{token}}
+
+# {
+#   "data": {
+#     "employee": "HR-EMP-00003",
+#     "employee_name": "Ravi K",
+#     "rows": [
+#       {
+#         "name": "T12",
+#         "date": "2026-11-30",
+#         "title": "Renew the AMC",
+#         "customer": "CUST-00007",
+#         "group": "Stores",
+#         "user_employee": "HR-EMP-00006",
+#         "assigned_to_employee": "HR-EMP-00003",
+#         "status": "Open",
+#         "mobile": null,
+#         "status_group": "Pending",
+#         "comment_count": 2,
+#         "activity_count": 4,
+#         "execution_completed_count": 1,
+#         "execution_running_count": 0,
+#         "customer_name": "Acme Traders",
+#         "created_by_name": "Karthik D",
+#         "assigned_to_name": "Ravi K"
+#       }
+#     ],
+#     "more": false
+#   }
+# }
+# A user who may not read Job Tasks: 403, PermissionError.
+
+
+
+### A Job Task with its Job Activity, newest first, and its Running Job Executions (0.1.125;
+	# logicx-front's Task page), as enquiry_view.get_enquiry answers for an Enquiry, with the
+	# Job Task as "task" and its Task Details as "details".
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_hr.task_view.get_task?name=T12
+Authorization: token {{token}}
+
+# {
+#   "data": {
+#     "employee": "HR-EMP-00003",
+#     "task": {
+#       "name": "T12",
+#       "date": "2026-11-30",
+#       "title": "Renew the AMC",
+#       "customer": "CUST-00007",
+#       "group": "Stores",
+#       "user_employee": "HR-EMP-00006",
+#       "assigned_to_employee": "HR-EMP-00003",
+#       "status": "Open",
+#       "mobile": "9876543210",
+#       "status_group": "Pending",
+#       "comment_count": 2,
+#       "activity_count": 4,
+#       "execution_completed_count": 1,
+#       "execution_running_count": 0,
+#       "customer_name": "Acme Traders",
+#       "created_by_name": "Karthik D",
+#       "assigned_to_name": "Ravi K",
+#       "details": "Quote the 3-year plan.\nCall before the 10th."
+#     },
+#     "activity": {
+#       "rows": [
+#         {
+#           "name": "JOBACT301",
+#           "creation": "2026-11-30 10:05:12.345678",
+#           "owner": "karthik@techmedia.in",
+#           "job_activity_type": "Job Comments",
+#           "text": "Sent the quote.",
+#           "owner_name": "Karthik D"
+#         }
+#       ],
+#       "more": false
+#     },
+#     "execution": null,
+#     "others": { "rows": [], "more": false }
+#   }
+# }
+# A Job Task that does not exist, or that the user may not read: 404, DoesNotExistError.
+
+
+
+### Create a Job Task (logicx-front's New Task). Mobile is optional; when given, it is a Link to
+	# Mobile Contact, so make it one first (mobile_dashboard.ensure_mobile_contact). Lead By (the
+	# user's Employee), Date (today) and Status ("New") are filled in.
+POST {{baseUrl}}/api/v2/document/Job%20Task
+Authorization: token {{token}}
+Content-Type: application/json
+
+{
+	"title": "Renew the AMC",
+	"task_details": "<p>Quote the 3-year plan.</p><p>Call before the 10th.</p>"
+}
+
+
+
+### Update a Job Task's Assigned To, List in or Status (logicx-front's Assign To and Status
+	# Change). null empties Assigned To or List in.
+PUT {{baseUrl}}/api/v2/document/Job%20Task/T12
+Authorization: token {{token}}
+Content-Type: application/json
+
+{
+	"assigned_to_employee": "HR-EMP-00003",
+	"group": "Stores",
+	"status": "Open"
+}
+
+
+
+### Job Comments: add a comment to a Job Task. It takes the Job Task's Mobile, if it has one.
+POST {{baseUrl}}/api/v2/document/Job%20Comments
+Authorization: token {{token}}
+Content-Type: application/json
+
+{
+	"job_type": "Job Task",
+	"job_id": "T12",
+	"comment": "<p>Sent the quote.</p>"
+}

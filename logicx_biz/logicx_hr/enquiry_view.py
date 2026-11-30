@@ -180,16 +180,20 @@ def get_enquiry(name: str) -> dict:
 	}
 
 
-def _enquiries(fields: tuple, where, limit: int) -> list:
+def _enquiries(fields: tuple, where, limit: int, doctype: str = ENQUIRY_JOB_TYPE) -> list:
 	"""Up to `limit` of the Enquiries `where(enquiry, status)` picks, newest
 	first: their `fields`, their Enquiry Status's `status_group`, and their Job
 	Summary's counts (job_summary.COUNT_FIELDS), each 0 for an Enquiry with no
 	Job Summary.
 
+	`doctype` reads another doctype with an Enquiry's Status and its job fields
+	instead, a Job Task (task_view.py); its Job Summary is the one of the Job
+	Type named after it.
+
 	One query, Enquiry LEFT JOIN Enquiry Status LEFT JOIN Job Summary, through
 	frappe.qb, so with none of the user's permissions: callers check them.
 	"""
-	enquiry = frappe.qb.DocType("Enquiry")
+	enquiry = frappe.qb.DocType(doctype)
 	status = frappe.qb.DocType("Enquiry Status")
 	summary = frappe.qb.DocType("Job Summary")
 	return (
@@ -198,7 +202,7 @@ def _enquiries(fields: tuple, where, limit: int) -> list:
 		.on(status.name == enquiry.status)
 		# at most one: Job Type + Job ID is unique
 		.left_join(summary)
-		.on((summary.job_type == ENQUIRY_JOB_TYPE) & (summary.job_id == enquiry.name))
+		.on((summary.job_type == doctype) & (summary.job_id == enquiry.name))
 		.select(
 			*(enquiry[field] for field in fields),
 			status.status_group,

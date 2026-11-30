@@ -26,6 +26,9 @@ frappe.ui.form.on("Job Comments", {
 
 });
 
+// the Job Types whose record has a Mobile: JobComments' MOBILE_JOB_TYPES
+const MOBILE_JOB_TYPES = ["Enquiry", "Job Task"];
+
 async function set_mobile(frm) {
 	// same as JobComments.set_mobile, so the form shows it before saving
 	set_job_or_mobile(frm);
@@ -33,8 +36,8 @@ async function set_mobile(frm) {
 	if (!frm.doc.job_type && !frm.doc.job_id) return;
 
 	let mobile = "";
-	if (frm.doc.job_type === "Enquiry" && frm.doc.job_id) {
-		const { message } = await frappe.db.get_value("Enquiry", frm.doc.job_id, "mobile");
+	if (MOBILE_JOB_TYPES.includes(frm.doc.job_type) && frm.doc.job_id) {
+		const { message } = await frappe.db.get_value(frm.doc.job_type, frm.doc.job_id, "mobile");
 		mobile = message?.mobile || "";
 	}
 	frm.set_value("mobile", mobile);
@@ -62,8 +65,9 @@ function init_btn_whatsapp(btn_whatsapp) {
 }
 
 function whatsapp_send(frm) {
-	// the comment's own Mobile: its Enquiry's, or the one it was given on no job. other
-	// Job Types have none, and open WhatsApp without one for the user to pick the contact
+	// the comment's own Mobile: its Enquiry's or Job Task's, or the one it was given on no
+	// job. other Job Types (and a Job Task with no Mobile) have none, and open WhatsApp
+	// without one for the user to pick the contact
 	const mobile = frm.doc.mobile || "";
 	const comment = frm.doc.comment || "";
 	window.open(`whatsapp://send?phone=91${mobile}&text=${encodeURIComponent(comment)}`, "_blank");

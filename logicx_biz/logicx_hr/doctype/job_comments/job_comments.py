@@ -8,6 +8,9 @@ from logicx_biz.logicx_hr.doctype.job_summary.job_summary import update_job_summ
 TRIGGER_FIELDS = ("job_type", "job_id", "comment")
 # the fields its count in Job Summary goes by
 SUMMARY_FIELDS = ("job_type", "job_id")
+# the Job Types whose record has a Mobile, which a comment on it takes (a Job Type is
+# named after its DocType). A Job Task's is optional, so its comment may have none.
+MOBILE_JOB_TYPES = ("Enquiry", "Job Task")
 
 
 class JobComments(Document):
@@ -16,13 +19,13 @@ class JobComments(Document):
 		self.validate_job_or_mobile()
 
 	def set_mobile(self):
-		"""Mobile is the Enquiry's Mobile; other Job Types have none. A comment on no job
-		is on the Mobile it was given, which is kept.
+		"""Mobile is the Enquiry's (or the Job Task's) Mobile; other Job Types have none. A
+		comment on no job is on the Mobile it was given, which is kept.
 
 		Job ID is a Dynamic Link, which fetch_from cannot follow, so it is fetched here.
 		"""
-		if self.job_type == "Enquiry" and self.job_id:
-			self.mobile = frappe.db.get_value("Enquiry", self.job_id, "mobile")
+		if self.job_type in MOBILE_JOB_TYPES and self.job_id:
+			self.mobile = frappe.db.get_value(self.job_type, self.job_id, "mobile")
 		elif self.job_type or self.job_id:
 			self.mobile = None
 

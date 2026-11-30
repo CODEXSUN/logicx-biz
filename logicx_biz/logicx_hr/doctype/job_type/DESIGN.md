@@ -57,9 +57,15 @@ Seeded by the `create_job_types` patch, in this order:
 |----------|--------------|-------------------|
 | Enquiry | LogicX HR | `ENQ109` |
 | Duty Reporting | LogicX HR | `DT7` (`REPORTING222` before 0.1.112) |
-| Task | ERPNext (Projects) | `TASK-2026-00012` |
+| Job Task | LogicX HR | `T12` |
 | Customer | ERPNext (Selling) | the customer's name / ID |
 | Supplier | ERPNext (Buying) | `S1227` |
+
+A Job Task (`doctype/job_task`) is logicx_biz's own task, with an Enquiry's fields: Mobile (optional
+here), Customer, Title, List in (Enquiry Group), Assigned To, Task Details, the hidden Due Date and
+Priority, Lead By, Date and Status (Enquiry Status). Like an Enquiry, it fills in Lead By with the
+user's Employee on save, and goes to Open when a Job Activity is added to it on New or Re-open.
+logicx-front calls it a Task; `task_view.py` serves its pages.
 
 Duty used to be SOP Item (now SOP). The `rename_sop_doctypes` patch replaced the "SOP Item" Job Type
 with "Duty". Job rows already against SOP Item stay on an "SOP" Job Type, which is out of the picker;
@@ -68,6 +74,10 @@ on a site with no such rows, the type was deleted.
 Duty Reporting then took Duty's place, at the same idx. The
 `replace_duty_job_type_with_duty_reporting` patch keeps the "Duty" Job Type, out of the picker, for
 rows already against a Duty, and deletes it on a site with none.
+
+Job Task took the place of Task (ERPNext's Projects Task) the same way, at the same idx: the
+`replace_task_job_type_with_job_task` patch keeps the "Task" Job Type, out of the picker, for rows
+already against a Task, and deletes it on a site with none.
 
 A type whose DocType is missing on the site is skipped with a printed note rather than failing the
 migrate.
@@ -90,7 +100,7 @@ neither `job_type` nor `job_id` is reqd there. Its `mobile` (Link -> Mobile Cont
 
 | The comment has | Then | `mobile` |
 |-----------------|------|----------|
-| `job_type` = `Enquiry` and `job_id` | on that Enquiry | The Enquiry's Mobile, fetched on save. Read-only. |
+| `job_type` = `Enquiry` or `Job Task`, and `job_id` | on that Enquiry or Job Task | Its Mobile, fetched on save; empty for a Job Task without one. Read-only. |
 | another `job_type` and `job_id` | on that job | Empty. Read-only. |
 | neither | on the number | Entered by hand, and required. |
 
@@ -113,14 +123,15 @@ the record that posted it are in [../job_activity_type/DESIGN.md](../job_activit
 
 ### WhatsApp button (Job Comments)
 
-The button sends to the comment's own `mobile`: the Enquiry's when Job Type is `Enquiry`, or the
-number the comment was made on when it has no job. For any other type, it opens WhatsApp with the
-comment and no number, and the user picks the contact.
+The button sends to the comment's own `mobile`: the Enquiry's or Job Task's when Job Type is
+`Enquiry` or `Job Task`, or the number the comment was made on when it has no job. For any other
+type, or a Job Task with no Mobile, it opens WhatsApp with the comment and no number, and the user
+picks the contact.
 
 ## Activity menu
 
-The Enquiry, Duty Reporting, Customer and Supplier forms have an **Activity** button. Task's and
-Duty's forms do not. Its menu has Job Activity, Job Comments, Job Estimate, Job Execution, Job
+The Enquiry, Duty Reporting, Job Task, Customer and Supplier forms have an **Activity** button.
+Task's and Duty's forms do not. Its menu has Job Activity, Job Comments, Job Estimate, Job Execution, Job
 Location and Job Attachment, in that order, and each one opens that doctype's list on the record:
 on Enquiry `ENQ109`, Activity > Job Execution opens the Job Execution list filtered on Job Type
 `Enquiry` and Job ID `ENQ109`. The Job Type is the form's DocType, as a Job Type is named after its
@@ -131,7 +142,7 @@ The button is on saved records only. It lists only the doctypes the user can rea
 when they can read none: the job doctypes grant only TM User and TM Admin, and a Customer or
 Supplier may be opened by a user with neither role.
 
-`public/js/job_activity_menu.js` adds it, through one `refresh` handler on all four forms. It is
+`public/js/job_activity_menu.js` adds it, through one `refresh` handler on all five forms. It is
 loaded at desk boot from `app_include_js` rather than from the forms' own scripts, because Customer
 and Supplier are ERPNext's. The forms and the menu items are the two lists at the top of the file.
 
@@ -204,14 +215,16 @@ Job Type that exists.
 | `logicx_hr/doctype/job_type/job_type.py` | Controller (no logic). |
 | `logicx_hr/doctype/job_{attachment,comments,estimate,execution,location}/*.json` | `job_type`, `job_id`, the legacy `enquiry`; `title_field`. |
 | `logicx_hr/doctype/job_{attachment,comments,estimate,execution,location}/*.py` | Post Job Activity against `job_type` / `job_id`. |
-| `logicx_hr/doctype/job_comments/job_comments.py` | Fetches `mobile` from the Enquiry; requires a job or a `mobile`. |
+| `logicx_hr/doctype/job_comments/job_comments.py` | Fetches `mobile` from the Enquiry or Job Task; requires a job or a `mobile`. |
 | `logicx_hr/doctype/job_comments/job_comments.js` | Marks the job or `mobile` required to match; WhatsApp button sends to `mobile`. |
 | `logicx_hr/doctype/job_activity/job_activity.json` | `job_type`, `job_id`. |
+| `logicx_hr/doctype/job_task/` | The Job Task DocType (`T<n>`), a default Job Type. |
 | `logicx_hr/doctype/*/Frappe.Api.*.rest` | REST samples using `job_type` / `job_id`. |
-| `public/js/job_activity_menu.js` | The Activity button on the Enquiry, Duty Reporting, Customer and Supplier forms. |
+| `public/js/job_activity_menu.js` | The Activity button on the Enquiry, Duty Reporting, Job Task, Customer and Supplier forms. |
 | `hooks.py` | Loads `job_activity_menu.js` at desk boot, through `app_include_js`. |
 | `patches/create_job_types.py` | Seeds the default Job Types. |
 | `patches/set_job_type_and_id_from_enquiry.py` | Backfills `job_type` / `job_id` from `enquiry`. |
 | `patches/rename_sop_doctypes.py` | Replaces the SOP Item Job Type with Duty (`pre_model_sync`). |
 | `patches/replace_duty_job_type_with_duty_reporting.py` | Replaces the Duty Job Type with Duty Reporting (`post_model_sync`). |
+| `patches/replace_task_job_type_with_job_task.py` | Replaces the Task Job Type with Job Task (`post_model_sync`). |
 | `patches.txt` | Both patches, under `post_model_sync`. |
