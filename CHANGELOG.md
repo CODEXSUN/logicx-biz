@@ -33,6 +33,10 @@ data for it: what the model sync does, and what each patch does.
 - **Vendor Stock and Batch Stock search the Item ID** -- each word of their
   Search filter may now match the Item ID too, so searching for an item's code
   finds it. The filter's placeholder names it.
+- **Vendor Stock shows each Item's Description and Crate** -- two new
+  columns after Item Name, for logicx-front's Vendor Stock Explorer:
+  `description`, the Item's description as plain text (its HTML stripped, as
+  Stock Search does; empty when it has none), and `crate`, the Item's Crate.
 
 ## [0.1.120] - 2026-11-07
 

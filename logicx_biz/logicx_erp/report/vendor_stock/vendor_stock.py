@@ -11,6 +11,7 @@ totals reconcile with the plain stock reports instead of silently losing rows.
 
 import frappe
 from frappe import _
+from frappe.utils import strip_html
 
 
 def execute(filters=None):
@@ -59,6 +60,19 @@ def get_columns():
 			"fieldname": "item_name",
 			"fieldtype": "Data",
 			"width": 260,
+		},
+		{
+			"label": _("Description"),
+			"fieldname": "description",
+			"fieldtype": "Data",
+			"width": 260,
+		},
+		{
+			"label": _("Crate"),
+			"fieldname": "crate",
+			"fieldtype": "Link",
+			"options": "Crate",
+			"width": 90,
 		},
 		{
 			"label": "Inward<br>Qty",
@@ -173,6 +187,8 @@ def get_data(filters):
 			it.brand AS brand,
 			it.name AS item_code,
 			it.item_name AS item_name,
+			it.description AS description,
+			it.crate AS crate,
 			NULLIF(stk.inward_qty, 0) AS inward_qty,
 			stk.balance_qty AS balance_qty,
 			NULLIF(ROUND(stk.balance_value, 0), 0) AS balance_value,
@@ -206,7 +222,11 @@ def get_data(filters):
 		ORDER BY stk.vendor IS NULL, stk.vendor, it.item_group, it.item_name, it.name
 		"""
 
-	return frappe.db.sql(query, params, as_dict=True)
+	data = frappe.db.sql(query, params, as_dict=True)
+	# Item.description is a Text Editor field, so it holds HTML
+	for row in data:
+		row.description = strip_html(row.description or "")
+	return data
 
 
 def get_batch_ledger(warehouse_condition: str) -> str:
