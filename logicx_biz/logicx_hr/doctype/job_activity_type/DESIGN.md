@@ -1,7 +1,8 @@
 # Job Activity Type
 
 What posted a Job Activity. Job Activity is a job's timeline: Job Comments, Job Execution, Job
-Location, Job Estimate and Job Attachment each post a row to it when they are saved. Every row names
+Location, Job Estimate and Job Attachment each post a row to it when they are saved, and so does a
+Job Task put under the job, its Sub Task (see [Job Task](#job-task)). Every row names
 its job through **Job Type** + **Job ID** (see [../job_type/DESIGN.md](../job_type/DESIGN.md)), and
 the record that posted it through two more fields: **Job Activity Type**, which says what kind of
 record it is, and **Job Activity ID**, the record itself.
@@ -10,7 +11,7 @@ record it is, and **Job Activity ID**, the record itself.
 |---------|--------|---------|
 | **Job Activity Type** | LogicX HR | One row = one kind of record that posts Job Activity, named after the DocType it stands for. |
 | **Job Activity** | LogicX HR | One row = one entry in a job's timeline: the job, the record that posted it, and the text. |
-| **Job Comments**, **Job Execution**, **Job Location**, **Job Estimate**, **Job Attachment** | LogicX HR | Post a Job Activity row against their job, through `add_job_activity()`. |
+| **Job Comments**, **Job Execution**, **Job Location**, **Job Estimate**, **Job Attachment**, **Job Task** | LogicX HR | Post a Job Activity row against their job, through `add_job_activity()`. A Job Task's job is optional. |
 
 ## How it works
 
@@ -46,9 +47,10 @@ Permissions, as on Job Type:
 
 ### Default Job Activity Types
 
-Seeded by the `create_job_activity_types` patch, in this order. Each one's controller posts a Job
-Activity from `on_update` when one of its trigger fields changes, except Job Execution's, which
-posts from its start / stop / cancel methods:
+Seeded by the `create_job_activity_types` patch, in this order; a site that ran it before Job Task
+was listed gets Job Task from `create_job_task_job_activity_type`, last. Each one's controller
+posts a Job Activity from `on_update` when one of its trigger fields changes, except Job
+Execution's, which posts from its start / stop / cancel methods:
 
 | Job Activity Type | Job Activity ID looks like | Posts when | Activity Details |
 |-------------------|----------------------------|------------|------------------|
@@ -57,11 +59,34 @@ posts from its start / stop / cancel methods:
 | Job Location | `JOBLOC3` | `job_type`, `job_id`, `latitude` or `longitude` changes | "Location captured by {employee} at {date} {time}: {url}" |
 | Job Estimate | `ESTIMATE4` | `item_name`, `supplier` or `date` changes | "Estimate for {item} is received from {supplier} on {date}" |
 | Job Attachment | `JOBATT2` | `job_type`, `job_id` or `document` changes, and `document` is set | "Photo / Document attached by {employee} at {date} {time}: {url}" |
+| Job Task | `T12` | `job_type` or `job_id` changes, and both are set | "Sub Task {name}: {title}" |
 
 On insert, Frappe treats every field as changed, so every new record posts its row. Each later save
 that changes a trigger field posts another one.
 
-All five are LogicX HR doctypes, so the patch has no type to skip.
+All six are LogicX HR doctypes, so the patch has no type to skip.
+
+### Job Task
+
+A Job Task (`doctype/job_task`) is a job itself, a default Job Type, and may also be put under a
+job, through its own optional **Job Type** + **Job ID**: it is then that job's **Sub Task**. Any
+job can have one: an Enquiry, a Duty Reporting, a Customer, a Supplier, or another Job Task. A Job
+Task under none stands alone, and posts nothing.
+
+`JobTask.validate_job` takes Job Type and Job ID both, or neither, and refuses a Job Task under
+itself. It doesn't follow a chain, so T1 under T2 under T1 is allowed.
+
+The row it posts names it by ID and Title, as it was when put under the job: a later Title change
+posts nothing, and moving it to another job posts a row there.
+
+```
+Job Activity JOBACT40
+   job_type          = "Enquiry"   ------> the Enquiry the Job Task is under
+   job_id            = "ENQ109"
+   job_activity_type = "Job Task"
+   job_activity_id   = "T12"       ------> Job Task "T12", the Sub Task
+   activity_details  = "Sub Task T12: Renew the AMC"
+```
 
 ### Job Execution
 
@@ -112,7 +137,7 @@ Permissions:
 ## Posting
 
 `add_job_activity(job_type, job_id, activity_details, job_activity_type, job_activity_id)` in
-`job_activity.py` inserts the row, ignoring permissions. Each of the five doctypes calls it from its
+`job_activity.py` inserts the row, ignoring permissions. Each of the six doctypes calls it from its
 `post_job_activity()`, passing its own `job_type` / `job_id` and then `self.doctype` / `self.name`.
 The row's owner is the user who saved, which is how a reader tells who posted it:
 
@@ -145,8 +170,8 @@ with a Job Activity goes to Open, and Re-open stays as it is.
 ## Deleting a source record
 
 Frappe's link check on delete follows Dynamic Links too. A Job Comments, Job Execution, Job
-Location, Job Estimate or Job Attachment that has posted activity can't be deleted while its Job
-Activity rows exist: "Cannot delete or cancel because Job Execution JOBEXE7 is linked with Job
+Location, Job Estimate, Job Attachment or Job Task that has posted activity can't be deleted while
+its Job Activity rows exist: "Cannot delete or cancel because Job Execution JOBEXE7 is linked with Job
 Activity JOBACT31". A TM Admin deletes those rows first.
 
 Adding `"Job Activity"` to `ignore_links_on_delete` in `hooks.py` would lift the check, for
@@ -163,13 +188,14 @@ runs once per site, so a type that every site needs is seeded by a patch of its 
 
 ## Patches
 
-Both run in `post_model_sync`, after the sync has created `tabJob Activity Type` and
-`tabJob Activity`, and after `set_job_type_and_id_from_enquiry`, so the Job Comments rows they copy
-have a Job Type and Job ID.
+All three run in `post_model_sync`, after the sync has created `tabJob Activity Type` and
+`tabJob Activity`. The first two run after `set_job_type_and_id_from_enquiry`, so the Job Comments
+rows they copy have a Job Type and Job ID.
 
 | Patch | What it does | Run again |
 |-------|--------------|-----------|
-| `create_job_activity_types` | Inserts the five default Job Activity Types with idx 5 to 1. | Skips types that already exist. |
+| `create_job_activity_types` | Inserts the six default Job Activity Types with idx 6 to 1. | Skips types that already exist. |
+| `create_job_task_job_activity_type` | Inserts Job Task with idx 0, after the five a site already had. | Skips it when it exists. |
 | `copy_job_comments_to_job_activity` | Copies every Job Comments row that has text (comments, replies and auto-generated rows) to a new Job Activity with the same Job Type, Job ID and text, Job Activity Type `Job Comments` and Job Activity ID the row's name. It keeps the row's owner and timestamps. The Job Comments rows stay. | Skips rows whose copy (same Job Type, Job ID and creation time) already exists. |
 
 The copy inserts with `db_insert()`, so no validation or hooks run and nothing new is posted. It
@@ -184,7 +210,9 @@ how many it skipped and how many had no job.
 | `logicx_hr/doctype/job_activity_type/job_activity_type.py` | Controller (no logic). |
 | `logicx_hr/doctype/job_activity/job_activity.json` | The Job Activity DocType. |
 | `logicx_hr/doctype/job_activity/job_activity.py` | `add_job_activity()`. |
-| `logicx_hr/doctype/job_{attachment,comments,estimate,execution,location}/*.py` | `post_job_activity()`: build the text and call `add_job_activity()`. |
+| `logicx_hr/doctype/job_{attachment,comments,estimate,execution,location,task}/*.py` | `post_job_activity()`: build the text and call `add_job_activity()`. |
+| `logicx_hr/doctype/job_task/job_task.py` | Also `validate_job()`: Job Type and Job ID both or neither, and not itself. |
 | `patches/create_job_activity_types.py` | Seeds the default Job Activity Types. |
+| `patches/create_job_task_job_activity_type.py` | Adds Job Task on a site that ran the seeding before it was listed. |
 | `patches/copy_job_comments_to_job_activity.py` | Copies the Job Comments rows to Job Activity. |
-| `patches.txt` | Both patches, under `post_model_sync`. |
+| `patches.txt` | The three patches, under `post_model_sync`. |

@@ -11,6 +11,31 @@ a number make one build, dated by its last commit. A version opens with
 **Database Changes** when `bench migrate` changes tables, columns, indexes or
 data for it: what the model sync does, and what each patch does.
 
+## [0.1.126] - 2026-12-01
+
+### Database Changes
+
+- **New columns `job_type` and `job_id` on `tabJob Task`** (Job Type, Job ID),
+  empty on existing rows.
+- **Patch `create_job_task_job_activity_type`** (post_model_sync) adds the
+  "Job Task" Job Activity Type, idx 0, on a site without it.
+
+### Added
+
+- **Sub Tasks: a Job Task can be put under any job** -- an Enquiry, a Duty
+  Reporting, another Job Task, a Customer or a Supplier -- through its new
+  Job Type and Job ID, both optional, as on the other job doctypes (the same
+  picker). A Job Task under none stands alone, as before. Both or neither
+  are required, and a Job Task can't be under itself.
+- **Job Task is a Job Activity Type**: a Job Task put under a job posts
+  "Sub Task T12: <Title>" to that job's Job Activity, when saved with a Job
+  Type and Job ID and again when they change; a Title change posts nothing.
+  The Job Activity names it as Job Activity Type "Job Task", Job Activity ID
+  its name. Like any Job Activity, it moves an Enquiry or Job Task on New or
+  Re-open to Open, and counts in the job's Job Summary.
+- **The Activity menu lists Job Task**, after Job Attachment: the record's
+  Sub Tasks.
+
 ## [0.1.125] - 2026-11-30
 
 ### Database Changes

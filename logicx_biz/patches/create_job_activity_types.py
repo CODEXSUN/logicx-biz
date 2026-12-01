@@ -1,17 +1,25 @@
 """Seed the default "Job Activity Type" masters.
 
 A Job Activity says which record posted it through Job Activity Type + Job Activity ID (a
-Dynamic Link): the Job Comments, Job Execution, Job Location, Job Estimate or Job Attachment
-row whose save posted it. A Job Activity Type is named after the DocType it stands for, as
-the Dynamic Link reads its value as the DocType of Job Activity ID.
+Dynamic Link): the Job Comments, Job Execution, Job Location, Job Estimate, Job Attachment or
+Job Task row whose save posted it. A Job Activity Type is named after the DocType it stands
+for, as the Dynamic Link reads its value as the DocType of Job Activity ID.
 
 `idx` is set in descending order, as in create_job_types, so the list view keeps the order
-listed here.
+listed here. A site that ran this before Job Task was listed gets it from
+create_job_task_job_activity_type.
 """
 
 import frappe
 
-DEFAULT_JOB_ACTIVITY_TYPES = ["Job Comments", "Job Execution", "Job Location", "Job Estimate", "Job Attachment"]
+DEFAULT_JOB_ACTIVITY_TYPES = [
+	"Job Comments",
+	"Job Execution",
+	"Job Location",
+	"Job Estimate",
+	"Job Attachment",
+	"Job Task",
+]
 
 
 def execute():

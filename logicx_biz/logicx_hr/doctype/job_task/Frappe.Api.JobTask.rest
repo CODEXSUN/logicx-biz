@@ -101,6 +101,22 @@ Content-Type: application/json
 
 
 
+### Create a Sub Task: a Job Task under a job (0.1.126; logicx-front's Add Sub Task). Job Type and
+	# Job ID name the job, both or neither: Enquiry, Duty Reporting, Job Task, Customer or Supplier.
+	# Saving posts "Sub Task T13: Send the AMC quote" to that job's Job Activity (Job Activity
+	# Type "Job Task", Job Activity ID "T13"). Only one of the two: 417, ValidationError.
+POST {{baseUrl}}/api/v2/document/Job%20Task
+Authorization: token {{token}}
+Content-Type: application/json
+
+{
+	"title": "Send the AMC quote",
+	"job_type": "Enquiry",
+	"job_id": "Q58"
+}
+
+
+
 ### Update a Job Task's Assigned To, List in or Status (logicx-front's Assign To and Status
 	# Change). null empties Assigned To or List in.
 PUT {{baseUrl}}/api/v2/document/Job%20Task/T12

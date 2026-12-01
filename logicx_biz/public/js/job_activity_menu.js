@@ -1,7 +1,7 @@
 // The Activity button on the job forms: Enquiry, Duty Reporting, Job Task, Customer and Supplier.
-// Its menu opens the Job Activity, Job Comments, Job Estimate, Job Execution, Job Location or Job
-// Attachment list on the record: Job Type = the form's doctype, Job ID = the record's name
-// (see logicx_hr/doctype/job_type/DESIGN.md).
+// Its menu opens the Job Activity, Job Comments, Job Estimate, Job Execution, Job Location, Job
+// Attachment or Job Task (its Sub Tasks) list on the record: Job Type = the form's doctype, Job
+// ID = the record's name (see logicx_hr/doctype/job_type/DESIGN.md).
 //
 // Loaded from app_include_js rather than from each form's own script, because Customer and
 // Supplier are ERPNext's forms: one refresh handler, registered at desk boot, serves all five.
@@ -18,6 +18,7 @@ const JOB_ACTIVITY_MENU_ITEMS = [
 	"Job Execution",
 	"Job Location",
 	"Job Attachment",
+	"Job Task",
 ];
 
 JOB_ACTIVITY_MENU_JOB_TYPES.forEach((job_type) => {

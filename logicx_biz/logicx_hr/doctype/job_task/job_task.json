@@ -135,6 +135,24 @@
 			"in_list_view": 1,
 			"in_standard_filter": 1,
 			"in_filter": 1
+		},
+		{
+			"label": "Job Type",
+			"fieldname": "job_type",
+			"fieldtype": "Link",
+			"options": "Job Type",
+			"link_filters": "[[\"Job Type\",\"name\",\"in\",[\"Enquiry\",\"Duty Reporting\",\"Job Task\",\"Customer\",\"Supplier\"]]]",
+			"description": "The job this Job Task is a Sub Task of. Optional: a Job Task may stand alone.",
+			"reqd": 0,
+			"in_standard_filter": 1
+		},
+		{
+			"label": "Job ID",
+			"fieldname": "job_id",
+			"fieldtype": "Dynamic Link",
+			"options": "job_type",
+			"reqd": 0,
+			"in_standard_filter": 1
 		}
 	],
 	"permissions": [

@@ -65,7 +65,8 @@ A Job Task (`doctype/job_task`) is logicx_biz's own task, with an Enquiry's fiel
 here), Customer, Title, List in (Enquiry Group), Assigned To, Task Details, the hidden Due Date and
 Priority, Lead By, Date and Status (Enquiry Status). Like an Enquiry, it fills in Lead By with the
 user's Employee on save, and goes to Open when a Job Activity is added to it on New or Re-open.
-logicx-front calls it a Task; `task_view.py` serves its pages.
+logicx-front calls it a Task; `task_view.py` serves its pages. It may also be put under a job, as
+its Sub Task, through its own optional Job Type and Job ID (see [The job fields](#the-job-fields)).
 
 Duty used to be SOP Item (now SOP). The `rename_sop_doctypes` patch replaced the "SOP Item" Job Type
 with "Duty". Job rows already against SOP Item stay on an "SOP" Job Type, which is out of the picker;
@@ -111,13 +112,19 @@ in `job_comments.js`). That is done in the form script rather than with `mandato
 whose expression would need JS's `!`. A comment on a number alone posts no Job Activity, as it has
 no job to post to.
 
+**Job Task** has `job_type` and `job_id` too, after Status, with the same `link_filters`, but
+neither is reqd and there is no `enquiry` field: a Job Task may stand alone, or be put under any job
+as its **Sub Task**, another Job Task included. `JobTask.validate_job` takes both or neither, and
+refuses a Job Task under itself. Put under a job, it posts "Sub Task {name}: {title}" to that job's
+Job Activity (see [../job_activity_type/DESIGN.md](../job_activity_type/DESIGN.md#job-task)).
+
 **Title:** `title_field` is `job_id` on Job Attachment, Job Comments, Job Execution, Job Location and
 Job Activity, so a link to one of them shows its Job ID. Job Estimate's is `item_name`.
 
 ### Job Activity
 
-Each of the five doctypes posts a **Job Activity** row against its own `job_type` / `job_id` when it
-is saved. Job Comments posts the comment itself, so Job Activity holds the job's full timeline.
+Each of the five doctypes, and a Job Task put under a job, posts a **Job Activity** row against its
+own `job_type` / `job_id` when it is saved. Job Comments posts the comment itself, so Job Activity holds the job's full timeline.
 Nothing is posted while `job_id` is empty. Which changes post a row, what it says, and how it names
 the record that posted it are in [../job_activity_type/DESIGN.md](../job_activity_type/DESIGN.md).
 
@@ -132,7 +139,8 @@ picks the contact.
 
 The Enquiry, Duty Reporting, Job Task, Customer and Supplier forms have an **Activity** button.
 Task's and Duty's forms do not. Its menu has Job Activity, Job Comments, Job Estimate, Job Execution, Job
-Location and Job Attachment, in that order, and each one opens that doctype's list on the record:
+Location, Job Attachment and Job Task (the record's Sub Tasks), in that order, and each one opens
+that doctype's list on the record:
 on Enquiry `ENQ109`, Activity > Job Execution opens the Job Execution list filtered on Job Type
 `Enquiry` and Job ID `ENQ109`. The Job Type is the form's DocType, as a Job Type is named after its
 DocType. The two filters are the list's standard ones, so they can be changed or cleared there. Job
@@ -185,8 +193,8 @@ expected to be 0, as every legacy row has an `enquiry`.
 ## Adding a Job Type
 
 1. As TM Admin, create a Job Type and pick the DocType as Document Type.
-2. Add its name to the `link_filters` of `job_type` in all six job doctype JSONs (the five above
-   and Job Activity), then migrate. The filter repeats the master's list, so a new Job Type stays
+2. Add its name to the `link_filters` of `job_type` in all seven job doctype JSONs (the five above,
+   Job Activity and Job Task), then migrate. The filter repeats the master's list, so a new Job Type stays
    out of the picker until it is added there.
 3. For an Activity button on its form, add its name to `JOB_ACTIVITY_MENU_JOB_TYPES` in
    `public/js/job_activity_menu.js`.
@@ -218,7 +226,7 @@ Job Type that exists.
 | `logicx_hr/doctype/job_comments/job_comments.py` | Fetches `mobile` from the Enquiry or Job Task; requires a job or a `mobile`. |
 | `logicx_hr/doctype/job_comments/job_comments.js` | Marks the job or `mobile` required to match; WhatsApp button sends to `mobile`. |
 | `logicx_hr/doctype/job_activity/job_activity.json` | `job_type`, `job_id`. |
-| `logicx_hr/doctype/job_task/` | The Job Task DocType (`T<n>`), a default Job Type. |
+| `logicx_hr/doctype/job_task/` | The Job Task DocType (`T<n>`), a default Job Type; its optional `job_type` / `job_id` put it under a job as a Sub Task. |
 | `logicx_hr/doctype/*/Frappe.Api.*.rest` | REST samples using `job_type` / `job_id`. |
 | `public/js/job_activity_menu.js` | The Activity button on the Enquiry, Duty Reporting, Job Task, Customer and Supplier forms. |
 | `hooks.py` | Loads `job_activity_menu.js` at desk boot, through `app_include_js`. |
