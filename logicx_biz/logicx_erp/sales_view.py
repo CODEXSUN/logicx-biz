@@ -121,10 +121,10 @@ def _fiscal_year_of(day: datetime.date, fiscal_years: list) -> str:
 	return _april_year(day)
 
 
-def _fiscal_year_dates(fiscal_year: str) -> tuple:
+def _fiscal_year_dates(fiscal_year: str, fiscal_years: list) -> tuple:
 	"""The first and last date of the Fiscal Year named `fiscal_year`, or of the
 	Apr-Mar year _april_year names so."""
-	for name, start, end in _fiscal_years():
+	for name, start, end in fiscal_years:
 		if name == fiscal_year:
 			return start, end
 	match = re.fullmatch(r"(\d{4})-(\d{4})", fiscal_year or "")
@@ -159,21 +159,30 @@ def get_sales_summary(
 	goes to its Apr-Mar year, "2019-2020"); "month": the invoices of
 	`fiscal_year`, by month ("2026-11"); "date": the invoices of `month`
 	("YYYY-MM"), by date ("2026-11-05"). Only periods with invoices are listed.
+	Without a `fiscal_year` or `month`, the current one: the one Frappe's today
+	(in its System Settings time zone) is in.
 
 	`rows` holds each period's `period`, `bills` (how many invoices),
-	`total_qty` and `total_value`.
+	`total_qty` and `total_value`. `fiscal_year` names the Fiscal Year the rows
+	are in (for "date", the one the month's first day is in), and `month` the
+	month ("date" only); each is None when it doesn't apply.
 	"""
 	if group_by not in GROUP_BY:
 		frappe.throw(_("Unknown group_by: {0}").format(escape_html(group_by)))
 
+	fiscal_years = _fiscal_years()
 	from_date = to_date = None
-	fiscal_years = []
 	if group_by == "fiscal_year":
-		fiscal_years = _fiscal_years()
+		fiscal_year = month = None
 	elif group_by == "month":
-		from_date, to_date = _fiscal_year_dates(fiscal_year)
+		# getdate() is Frappe's today
+		fiscal_year = fiscal_year or _fiscal_year_of(getdate(), fiscal_years)
+		month = None
+		from_date, to_date = _fiscal_year_dates(fiscal_year, fiscal_years)
 	else:
+		month = month or getdate().strftime("%Y-%m")
 		from_date, to_date = _month_dates(month)
+		fiscal_year = _fiscal_year_of(from_date, fiscal_years)
 
 	rows = {}
 	for day, totals in _sum_by_date(from_date, to_date, sales_person, customer).items():
@@ -188,7 +197,7 @@ def get_sales_summary(
 		row["total_qty"] += totals["total_qty"]
 		row["total_value"] += totals["total_value"]
 	# dates come oldest first, so each period is first met in that order too
-	return {"rows": list(rows.values())}
+	return {"rows": list(rows.values()), "fiscal_year": fiscal_year, "month": month}
 
 
 @frappe.whitelist()

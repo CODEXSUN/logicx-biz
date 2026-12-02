@@ -11,7 +11,7 @@ a number make one build, dated by its last commit. A version opens with
 **Database Changes** when `bench migrate` changes tables, columns, indexes or
 data for it: what the model sync does, and what each patch does.
 
-## [0.1.127] - 2026-12-01
+## [0.1.127] - 2026-12-02
 
 ### Added
 
@@ -21,8 +21,12 @@ data for it: what the model sync does, and what each patch does.
   by Fiscal Year (a date no Fiscal Year covers goes to its April-March year,
   named as ERPNext names them, e.g. "2019-2020"); `month` sums one
   `fiscal_year`'s by month ("2026-11"); `date` sums one `month`'s by date.
-  Each of `rows` has its `period`, `bills` (the invoice count), `total_qty`
-  and `total_value`; only periods with invoices are listed. A value is the
+  Without a `fiscal_year` or `month`, it takes the current one, the one
+  Frappe's today is in. Each of `rows` has its `period`, `bills` (the invoice
+  count), `total_qty` and `total_value`; only periods with invoices are
+  listed. Beside `rows`, `fiscal_year` names the Fiscal Year they are in (for
+  `date`, the one the month's first day is in) and `month` the month (`date`
+  only), each null when it doesn't apply. A value is the
   invoice's Rounded Total, or its Grand Total when rounding is disabled on
   it, in the company's currency. Returns count, as negatives; drafts and
   cancelled invoices don't. `sales_person` (the first row of the invoice's
