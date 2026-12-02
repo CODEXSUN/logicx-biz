@@ -1,0 +1,112 @@
+### The submitted Sales Invoices summed by Fiscal Year, oldest first (0.1.127;
+	# logicx-front's Sales report, /audit/sales). `bills` counts the invoices;
+	# a value is the Rounded Total, or the Grand Total on an invoice with rounding
+	# disabled, in the company's currency. Returns count, as negatives. A date no
+	# Fiscal Year covers goes to its Apr-Mar year, named "2019-2020".
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.sales_view.get_sales_summary
+	?group_by=fiscal_year
+Authorization: token {{token}}
+
+# {
+#   "data": {
+#     "rows": [
+#       { "period": "2025-2026", "bills": 4210, "total_qty": 6020.0, "total_value": 51234567.0 },
+#       { "period": "2026-2027", "bills": 2875, "total_qty": 4012.5, "total_value": 34567890.0 }
+#     ]
+#   }
+# }
+# A user who may not read Sales Invoices: 403, PermissionError.
+
+
+
+
+### One Fiscal Year's sales by month ("YYYY-MM"), narrowed to a Sales Person (the
+	# first row of an invoice's Sales Team) and a Customer, either or both.
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.sales_view.get_sales_summary
+	?group_by=month
+	&fiscal_year=2026-2027
+	&sales_person=Ravi Kumar
+	&customer=CUST-00731
+Authorization: token {{token}}
+
+# {
+#   "data": {
+#     "rows": [
+#       { "period": "2026-10", "bills": 3, "total_qty": 5.0, "total_value": 72400.0 },
+#       { "period": "2026-11", "bills": 1, "total_qty": -2.0, "total_value": -4800.0 }
+#     ]
+#   }
+# }
+# A Fiscal Year that doesn't exist (and isn't "YYYY-YYYY+1"): 404,
+# DoesNotExistError "There is no Fiscal Year 2026."
+
+
+
+
+### One month's sales by date ("YYYY-MM-DD").
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.sales_view.get_sales_summary
+	?group_by=date
+	&month=2026-11
+Authorization: token {{token}}
+
+# {
+#   "data": {
+#     "rows": [
+#       { "period": "2026-11-02", "bills": 41, "total_qty": 63.0, "total_value": 512340.0 },
+#       { "period": "2026-11-03", "bills": 37, "total_qty": 50.0, "total_value": 466210.0 }
+#     ]
+#   }
+# }
+# A month that isn't "YYYY-MM": 417, ValidationError "Not a month: 2026-13".
+
+
+
+
+### One date's submitted Sales Invoices, in posting order, at most 500; `more`
+	# says there were more. Sales Person and Customer narrow them as above.
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.sales_view.get_sales_invoices
+	?date=2026-11-12
+Authorization: token {{token}}
+
+# {
+#   "data": {
+#     "rows": [
+#       {
+#         "name": "ACC-SINV-2026-01543",
+#         "posting_date": "2026-11-12",
+#         "customer": "CUST-00731",
+#         "customer_name": "Sri Balaji Cool Point",
+#         "sales_person": "Ravi Kumar",
+#         "total_qty": 2.0,
+#         "value": 28320.0
+#       },
+#       {
+#         "name": "ACC-SINV-2026-01544",
+#         "posting_date": "2026-11-12",
+#         "customer": "CUST-00731",
+#         "customer_name": "Sri Balaji Cool Point",
+#         "sales_person": null,
+#         "total_qty": -2.0,
+#         "value": -4800.0
+#       }
+#     ],
+#     "more": false
+#   }
+# }
+
+
+
+
+### Customers whose ID or name contains the text, by name, at most 20 (the Sales
+	# report's Customer filter). Disabled ones too.
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.sales_view.search_customers
+	?txt=balaji
+Authorization: token {{token}}
+
+# {
+#   "data": {
+#     "rows": [
+#       { "name": "CUST-00731", "customer_name": "Sri Balaji Cool Point" }
+#     ]
+#   }
+# }

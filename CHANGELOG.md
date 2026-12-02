@@ -11,6 +11,33 @@ a number make one build, dated by its last commit. A version opens with
 **Database Changes** when `bench migrate` changes tables, columns, indexes or
 data for it: what the model sync does, and what each patch does.
 
+## [0.1.127] - 2026-12-01
+
+### Added
+
+- **`sales_view.get_sales_summary(group_by, fiscal_year, month, sales_person,
+  customer)`** -- the submitted Sales Invoices summed by period, oldest first,
+  for logicx-front's Sales report: `group_by` `fiscal_year` sums every invoice
+  by Fiscal Year (a date no Fiscal Year covers goes to its April-March year,
+  named as ERPNext names them, e.g. "2019-2020"); `month` sums one
+  `fiscal_year`'s by month ("2026-11"); `date` sums one `month`'s by date.
+  Each of `rows` has its `period`, `bills` (the invoice count), `total_qty`
+  and `total_value`; only periods with invoices are listed. A value is the
+  invoice's Rounded Total, or its Grand Total when rounding is disabled on
+  it, in the company's currency. Returns count, as negatives; drafts and
+  cancelled invoices don't. `sales_person` (the first row of the invoice's
+  Sales Team, as the Daily Sales report reads it) and `customer` narrow them.
+- **`sales_view.get_sales_invoices(date, sales_person, customer)`** -- one
+  date's submitted Sales Invoices, in posting order, at most 500, with `more`:
+  each one's `name`, `posting_date`, `customer`, `customer_name`,
+  `sales_person` (its Sales Team's first), `total_qty` and `value`, as above.
+- **`sales_view.search_customers(txt)`** -- Customers whose ID or name
+  contains `txt`, by name, at most 20, disabled ones too: `name` and
+  `customer_name`.
+- All three read through `get_list`, so with the user's permissions:
+  `PermissionError` without read permission on Sales Invoice (Customer for
+  the search), and the records their User Permissions hide are left out.
+
 ## [0.1.126] - 2026-12-01
 
 ### Database Changes
