@@ -2,9 +2,10 @@
 
 The report sums the submitted Sales Invoices by fiscal year, then by month of
 one fiscal year, then by date of one month (`get_sales_summary`), and lists
-one date's invoices (`get_sales_invoices`). Each can be narrowed to a Customer
-and to a Sales Person: the first row of an invoice's Sales Team, as the Daily
-Sales report reads it. `search_customers` serves the page's Customer filter.
+the invoices of one date or of every date (`get_sales_invoices`). Each can be
+narrowed to a Customer and to a Sales Person: the first row of an invoice's
+Sales Team, as the Daily Sales report reads it. `search_customers` serves the
+page's Customer filter.
 
 An invoice's value is its Rounded Total, or its Grand Total when rounding is
 disabled on it (ERPNext then leaves its Rounded Total at 0), in the company's
@@ -202,20 +203,22 @@ def get_sales_summary(
 
 @frappe.whitelist()
 def get_sales_invoices(
-	date: str,
+	date: str | None = None,
 	sales_person: str | None = None,
 	customer: str | None = None,
 ) -> dict:
-	"""The submitted Sales Invoices posted on `date`, in posting order.
+	"""The submitted Sales Invoices posted on `date`, or on any date without
+	one, in posting order.
 
 	`rows` holds each invoice's `name`, `posting_date`, `customer`,
 	`customer_name`, `sales_person` (its Sales Team's first; None without one),
-	`total_qty` and `value`. `more` says the rows were cut at ROW_LIMIT.
+	`total_qty` and `value`. `more` says the rows were cut at ROW_LIMIT: on a
+	date, its first ROW_LIMIT are sent; without one, the newest ROW_LIMIT, still
+	oldest first (logicx-front's choice).
 	"""
-	if not date:
-		# getdate(None) would be today
-		frappe.throw(_("Date is mandatory"))
-	day = getdate(date)
+	# getdate(None) would be today
+	day = getdate(date) if date else None
+	direction = "asc" if day else "desc"
 
 	invoices = frappe.get_list(
 		"Sales Invoice",
@@ -229,11 +232,14 @@ def get_sales_invoices(
 			"base_grand_total",
 		],
 		filters=_filters(day, day, sales_person, customer),
-		order_by="posting_date asc, posting_time asc, name asc",
+		order_by=f"posting_date {direction}, posting_time {direction}, name {direction}",
 		limit=ROW_LIMIT + 1,
 	)
 	more = len(invoices) > ROW_LIMIT
 	invoices = invoices[:ROW_LIMIT]
+	if not day:
+		# read newest first, to keep the newest; listed oldest first
+		invoices.reverse()
 
 	# each invoice's first Sales Team row. get_all: these are only the rows of
 	# the invoices get_list has already let the user see.

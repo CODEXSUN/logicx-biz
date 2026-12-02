@@ -31,10 +31,12 @@ data for it: what the model sync does, and what each patch does.
   it, in the company's currency. Returns count, as negatives; drafts and
   cancelled invoices don't. `sales_person` (the first row of the invoice's
   Sales Team, as the Daily Sales report reads it) and `customer` narrow them.
-- **`sales_view.get_sales_invoices(date, sales_person, customer)`** -- one
-  date's submitted Sales Invoices, in posting order, at most 500, with `more`:
-  each one's `name`, `posting_date`, `customer`, `customer_name`,
-  `sales_person` (its Sales Team's first), `total_qty` and `value`, as above.
+- **`sales_view.get_sales_invoices(date, sales_person, customer)`** -- the
+  submitted Sales Invoices of one date, or of every date without one, in
+  posting order, at most 500, with `more`: a date's first 500, or every
+  date's newest 500, still oldest first. Each one's `name`, `posting_date`,
+  `customer`, `customer_name`, `sales_person` (its Sales Team's first),
+  `total_qty` and `value`, as above.
 - **`sales_view.search_customers(txt)`** -- Customers whose ID or name
   contains `txt`, by name, at most 20, disabled ones too: `name` and
   `customer_name`.

@@ -123,6 +123,42 @@ Authorization: token {{token}}
 
 
 
+### Every date's submitted Sales Invoices, here of one Customer (the Sales
+	# Invoices page without a date): the newest 500, still oldest first; `more`
+	# says there were older ones too.
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.sales_view.get_sales_invoices
+	?customer=CUST-00731
+Authorization: token {{token}}
+
+# {
+#   "data": {
+#     "rows": [
+#       {
+#         "name": "ACC-SINV-2026-01102",
+#         "posting_date": "2026-09-30",
+#         "customer": "CUST-00731",
+#         "customer_name": "Sri Balaji Cool Point",
+#         "sales_person": "Ravi Kumar",
+#         "total_qty": 1.0,
+#         "value": 14160.0
+#       },
+#       {
+#         "name": "ACC-SINV-2026-01543",
+#         "posting_date": "2026-11-12",
+#         "customer": "CUST-00731",
+#         "customer_name": "Sri Balaji Cool Point",
+#         "sales_person": "Ravi Kumar",
+#         "total_qty": 2.0,
+#         "value": 28320.0
+#       }
+#     ],
+#     "more": false
+#   }
+# }
+
+
+
+
 ### Customers whose ID or name contains the text, by name, at most 20 (the Sales
 	# report's Customer filter). Disabled ones too.
 GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.sales_view.search_customers
