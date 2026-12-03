@@ -88,10 +88,14 @@ Authorization: token {{token}}
 
 
 
-### One date's submitted Sales Invoices, in posting order, at most 500; `more`
-	# says there were more. Sales Person and Customer narrow them as above.
+### The submitted Sales Invoices posted from from_date to to_date, inclusive
+	# (here one date), in posting order, at most 500: the newest, still oldest
+	# first; `more` says there were older ones too. Without from_date or
+	# to_date, no bound on that side. Sales Person and Customer narrow them as
+	# above.
 GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.sales_view.get_sales_invoices
-	?date=2026-11-12
+	?from_date=2026-11-12
+	&to_date=2026-11-12
 Authorization: token {{token}}
 
 # {
@@ -124,8 +128,7 @@ Authorization: token {{token}}
 
 
 ### Every date's submitted Sales Invoices, here of one Customer (the Sales
-	# Invoices page without a date): the newest 500, still oldest first; `more`
-	# says there were older ones too.
+	# Invoices page on All Time): without from_date and to_date.
 GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.sales_view.get_sales_invoices
 	?customer=CUST-00731
 Authorization: token {{token}}

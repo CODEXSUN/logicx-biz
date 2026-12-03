@@ -2,10 +2,10 @@
 
 The report sums the submitted Sales Invoices by fiscal year, then by month of
 one fiscal year, then by date of one month (`get_sales_summary`), and lists
-the invoices of one date or of every date (`get_sales_invoices`). Each can be
-narrowed to a Customer and to a Sales Person: the first row of an invoice's
-Sales Team, as the Daily Sales report reads it. `search_customers` serves the
-page's Customer filter.
+the invoices of a date range, or of every date (`get_sales_invoices`). Each
+can be narrowed to a Customer and to a Sales Person: the first row of an
+invoice's Sales Team, as the Daily Sales report reads it. `search_customers`
+serves the page's Customer filter.
 
 An invoice's value is its Rounded Total, or its Grand Total when rounding is
 disabled on it (ERPNext then leaves its Rounded Total at 0), in the company's
@@ -203,22 +203,23 @@ def get_sales_summary(
 
 @frappe.whitelist()
 def get_sales_invoices(
-	date: str | None = None,
+	from_date: str | None = None,
+	to_date: str | None = None,
 	sales_person: str | None = None,
 	customer: str | None = None,
 ) -> dict:
-	"""The submitted Sales Invoices posted on `date`, or on any date without
-	one, in posting order.
+	"""The submitted Sales Invoices posted from `from_date` to `to_date`,
+	inclusive, in posting order. Without one of them, the range has no bound on
+	that side; without both, every date's.
 
 	`rows` holds each invoice's `name`, `posting_date`, `customer`,
 	`customer_name`, `sales_person` (its Sales Team's first; None without one),
-	`total_qty` and `value`. `more` says the rows were cut at ROW_LIMIT: on a
-	date, its first ROW_LIMIT are sent; without one, the newest ROW_LIMIT, still
-	oldest first (logicx-front's choice).
+	`total_qty` and `value`. `more` says the rows were cut at ROW_LIMIT: the
+	newest ROW_LIMIT are sent, still oldest first (logicx-front's choice).
 	"""
 	# getdate(None) would be today
-	day = getdate(date) if date else None
-	direction = "asc" if day else "desc"
+	from_date = getdate(from_date) if from_date else None
+	to_date = getdate(to_date) if to_date else None
 
 	invoices = frappe.get_list(
 		"Sales Invoice",
@@ -231,15 +232,15 @@ def get_sales_invoices(
 			"base_rounded_total",
 			"base_grand_total",
 		],
-		filters=_filters(day, day, sales_person, customer),
-		order_by=f"posting_date {direction}, posting_time {direction}, name {direction}",
+		filters=_filters(from_date, to_date, sales_person, customer),
+		# newest first, to keep the newest
+		order_by="posting_date desc, posting_time desc, name desc",
 		limit=ROW_LIMIT + 1,
 	)
 	more = len(invoices) > ROW_LIMIT
 	invoices = invoices[:ROW_LIMIT]
-	if not day:
-		# read newest first, to keep the newest; listed oldest first
-		invoices.reverse()
+	# listed oldest first
+	invoices.reverse()
 
 	# each invoice's first Sales Team row. get_all: these are only the rows of
 	# the invoices get_list has already let the user see.
