@@ -1,0 +1,42 @@
+### What each active Employee with a User did from from_date to to_date,
+	# inclusive (here one date), by name, at most 500 (logicx-front's Employees
+	# page, /audit/employees). `jobs`, `tasks` and `duties` count the Enquiries,
+	# Job Tasks and Duties they posted Job Activity on (a comment, a check-in or
+	# check-out, a photo, a location, an estimate, a sub task); a Duty counts
+	# once, however many of its Duty Reportings were touched. `sales` counts the
+	# submitted Sales Invoices, returns included, whose Sales Team's first row is
+	# one of their `sales_persons` (the Sales Persons whose Employee they are).
+	# Without from_date or to_date, no bound on that side; without both, every
+	# date's.
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_hr.employee_view.get_employee_stats
+	?from_date=2026-12-04
+	&to_date=2026-12-04
+Authorization: token {{token}}
+
+# {
+#   "data": {
+#     "rows": [
+#       {
+#         "employee": "HR-EMP-00007",
+#         "employee_name": "Meena S",
+#         "sales_persons": [],
+#         "jobs": 0,
+#         "tasks": 2,
+#         "duties": 1,
+#         "sales": 0
+#       },
+#       {
+#         "employee": "HR-EMP-00012",
+#         "employee_name": "Ravi Kumar",
+#         "sales_persons": ["Ravi Kumar"],
+#         "jobs": 4,
+#         "tasks": 1,
+#         "duties": 3,
+#         "sales": 6
+#       }
+#     ],
+#     "more": false
+#   }
+# }
+# A user who may not read Employees, Job Activity or Sales Invoices: 403,
+# PermissionError.

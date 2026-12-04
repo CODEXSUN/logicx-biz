@@ -11,6 +11,28 @@ a number make one build, dated by its last commit. A version opens with
 **Database Changes** when `bench migrate` changes tables, columns, indexes or
 data for it: what the model sync does, and what each patch does.
 
+## [0.1.128] - 2026-12-04
+
+### Added
+
+- **`employee_view.get_employee_stats(from_date, to_date)`** -- what each
+  active Employee with a User did from `from_date` to `to_date`, inclusive
+  (without one, no bound on that side; without both, every date's), for
+  logicx-front's Employees page: by name, at most 500, with `more`. Each row
+  has the Employee's `employee` and `employee_name`; `sales_persons`, the
+  Sales Persons whose Employee they are, A to Z; `jobs`, `tasks` and
+  `duties`, how many Enquiries, Job Tasks and Duties they touched; and
+  `sales`, how many Sales Invoices they made. They touched a job when they
+  posted a Job Activity on it in the range (its owner and creation): a
+  comment, a check-in or check-out, a photo or document, a location, an
+  estimate or a sub task. A Duty Reporting counts for its Duty (its SOP and
+  Employee), once however many of its periods were touched. Their Sales
+  Invoices are the submitted ones, returns included, whose Sales Team's first
+  row is one of their Sales Persons, as the Sales report counts bills.
+  Employees, Job Activity and Sales Invoices are read through `get_list`, so
+  with the user's permissions: `PermissionError` without read permission on
+  any of them, and the records their User Permissions hide are left out.
+
 ## [0.1.127] - 2026-12-02
 
 ### Added
