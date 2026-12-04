@@ -19,6 +19,7 @@ Authorization: token {{token}}
 #       {
 #         "employee": "HR-EMP-00007",
 #         "employee_name": "Meena S",
+#         "me": false,
 #         "sales_persons": [],
 #         "jobs": 0,
 #         "tasks": 2,
@@ -28,6 +29,7 @@ Authorization: token {{token}}
 #       {
 #         "employee": "HR-EMP-00012",
 #         "employee_name": "Ravi Kumar",
+#         "me": true,
 #         "sales_persons": ["Ravi Kumar"],
 #         "jobs": 4,
 #         "tasks": 1,
@@ -38,5 +40,25 @@ Authorization: token {{token}}
 #     "more": false
 #   }
 # }
+# `me` says the Employee's User is the one logged in.
 # A user who may not read Employees, Job Activity or Sales Invoices: 403,
 # PermissionError.
+
+
+
+
+### Deactivates an Employee (the Employees page's Deactivate): sets its Status
+	# to Inactive and disables its User, in one transaction, so both or neither.
+	# POST only: Frappe commits only an unsafe method's writes.
+POST {{baseUrl}}/api/v2/method/logicx_biz.logicx_hr.employee_view.deactivate_employee
+Authorization: token {{token}}
+Content-Type: application/json
+
+{ "employee": "HR-EMP-00007" }
+
+# { "data": { "employee": "HR-EMP-00007" } }
+# A user who may not write Employees or Users: 403, PermissionError.
+# The logged-in user's own Employee: 417, ValidationError "You can't deactivate
+# yourself."
+# An Employee that doesn't exist: 404, DoesNotExistError.
+# Disabling the last System Manager: 417, ValidationError.

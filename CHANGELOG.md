@@ -11,6 +11,24 @@ a number make one build, dated by its last commit. A version opens with
 **Database Changes** when `bench migrate` changes tables, columns, indexes or
 data for it: what the model sync does, and what each patch does.
 
+## [0.1.129] - 2026-12-04
+
+### Added
+
+- **`employee_view.deactivate_employee(employee)`** (POST only) -- for
+  logicx-front's Employees page: sets the Employee's Status to Inactive and
+  disables its User, in one transaction, so both or neither. Each save checks
+  the user may write the record (`PermissionError`), and Frappe refuses what
+  it would in the desk, such as disabling the last System Manager. The
+  logged-in user's own Employee is refused (`ValidationError`). One already
+  Inactive, or a User already disabled, is left as it is. Answers with the
+  Employee's `employee`.
+
+### Changed
+
+- **`employee_view.get_employee_stats`** -- each row has `me`: whether the
+  Employee's User is the one logged in.
+
 ## [0.1.128] - 2026-12-04
 
 ### Added

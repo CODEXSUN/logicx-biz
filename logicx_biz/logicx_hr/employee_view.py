@@ -21,9 +21,13 @@ the user's permissions: PermissionError when they may not read one of them at
 all, and the records their User Permissions hide are left out. The Duty
 Reportings of the Job Activity get_list let them see, and which Employee each
 Sales Person is, are read with `get_all`.
+
+`deactivate_employee` serves the page's Deactivate: it sets an Employee's
+Status to Inactive and disables its User, with the user's own permissions.
 """
 
 import frappe
+from frappe import _
 from frappe.utils import add_days, cint, getdate
 
 from logicx_biz.logicx_erp.sales_view import _filters as _sales_filters
@@ -38,11 +42,11 @@ def get_employee_stats(from_date: str | None = None, to_date: str | None = None)
 	inclusive. Without one of them, the range has no bound on that side;
 	without both, every date's.
 
-	`rows` holds each Employee's `employee` (its ID), `employee_name`,
-	`sales_persons` (the Sales Persons whose Employee they are, A to Z),
-	`jobs`, `tasks` and `duties` (how many Enquiries, Job Tasks and Duties they
-	touched) and `sales` (how many Sales Invoices they made), by name, at most
-	ROW_LIMIT, with `more`.
+	`rows` holds each Employee's `employee` (its ID), `employee_name`, `me`
+	(whether its User is the one logged in), `sales_persons` (the Sales Persons
+	whose Employee they are, A to Z), `jobs`, `tasks` and `duties` (how many
+	Enquiries, Job Tasks and Duties they touched) and `sales` (how many Sales
+	Invoices they made), by name, at most ROW_LIMIT, with `more`.
 	"""
 	# getdate(None) would be today
 	from_date = getdate(from_date) if from_date else None
@@ -68,6 +72,7 @@ def get_employee_stats(from_date: str | None = None, to_date: str | None = None)
 			{
 				"employee": employee.name,
 				"employee_name": employee.employee_name,
+				"me": employee.user_id == frappe.session.user,
 				"sales_persons": own_sales_persons,
 				"jobs": len(jobs.get(ENQUIRY_JOB_TYPE, ())),
 				"tasks": len(jobs.get(JOB_TASK, ())),
@@ -76,6 +81,39 @@ def get_employee_stats(from_date: str | None = None, to_date: str | None = None)
 			}
 		)
 	return {"rows": rows, "more": more}
+
+
+@frappe.whitelist(methods=["POST"])
+def deactivate_employee(employee: str) -> dict:
+	"""Deactivates the Employee `employee`: sets its Status to Inactive and
+	disables its User, so they can't sign in.
+
+	One request, so one transaction: when either save fails, Frappe rolls back
+	both. POST only, as Frappe commits only an unsafe method's writes. Each
+	save checks the user may write the record (PermissionError), and Frappe
+	refuses what it would refuse in the desk, such as disabling the last System
+	Manager. The logged-in user's own Employee is refused (logicx-front's
+	choice), so no one locks themselves out here. One already Inactive, or a
+	User already disabled, is left as it is. Answers with the Employee's
+	`employee` (its ID).
+	"""
+	doc = frappe.get_doc("Employee", employee)
+	doc.check_permission("write")
+	if doc.user_id and doc.user_id == frappe.session.user:
+		frappe.throw(_("You can't deactivate yourself."))
+
+	# the Employee first: ERPNext refuses to save an Active Employee whose User
+	# is disabled
+	if doc.status != "Inactive":
+		doc.status = "Inactive"
+		doc.save()
+	if doc.user_id:
+		# read now: saving the Employee may have saved its User too
+		user = frappe.get_doc("User", doc.user_id)
+		if user.enabled:
+			user.enabled = 0
+			user.save()
+	return {"employee": doc.name}
 
 
 def _touched_by_user(from_date, to_date) -> dict:
