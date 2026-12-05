@@ -11,6 +11,14 @@ a number make one build, dated by its last commit. A version opens with
 **Database Changes** when `bench migrate` changes tables, columns, indexes or
 data for it: what the model sync does, and what each patch does.
 
+## [0.1.132] - 2026-12-05
+
+### Changed
+
+- **`employee_view.get_employee_stats` is now `get_employee_worked`**, after
+  logicx-front's Employees Worked page, beside `get_employee_assignments`. It
+  answers as before; the old name is gone.
+
 ## [0.1.131] - 2026-12-05
 
 ### Added

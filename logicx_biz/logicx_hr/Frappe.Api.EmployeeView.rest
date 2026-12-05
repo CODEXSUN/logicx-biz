@@ -9,7 +9,7 @@
 	# one of their `sales_persons` (the Sales Persons whose Employee they are).
 	# Without from_date or to_date, no bound on that side; without both, every
 	# date's.
-GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_hr.employee_view.get_employee_stats
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_hr.employee_view.get_employee_worked
 	?from_date=2026-12-04
 	&to_date=2026-12-04
 Authorization: token {{token}}

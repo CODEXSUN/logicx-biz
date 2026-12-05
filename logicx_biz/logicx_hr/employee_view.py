@@ -1,7 +1,7 @@
 """Server side of logicx-front's Employees Worked and Employees Assigned pages
 (/audit/employees-worked, /audit/employees-assigned).
 
-`get_employee_stats`: for each active Employee with a User, what they did in a
+`get_employee_worked`: for each active Employee with a User, what they did in a
 date range: how many Enquiries (`jobs`), Job Tasks (`tasks`) and Duties
 (`duties`) they touched, and how many Sales Invoices they made (`sales`).
 
@@ -46,12 +46,13 @@ from logicx_biz.logicx_hr.member_dashboard import _closed_statuses
 from logicx_biz.logicx_hr.mobile_dashboard import ENQUIRY_JOB_TYPE
 from logicx_biz.logicx_hr.task_view import JOB_TASK
 
-# the most Employees get_employee_stats sends (logicx-front's choice)
+# the most Employees get_employee_worked and get_employee_assignments send
+# (logicx-front's choice)
 EMPLOYEE_LIMIT = 1000
 
 
 @frappe.whitelist()
-def get_employee_stats(from_date: str | None = None, to_date: str | None = None) -> dict:
+def get_employee_worked(from_date: str | None = None, to_date: str | None = None) -> dict:
 	"""What each active Employee with a User did from `from_date` to `to_date`,
 	inclusive. Without one of them, the range has no bound on that side;
 	without both, every date's.
