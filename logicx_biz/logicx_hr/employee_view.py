@@ -1,8 +1,9 @@
-"""Server side of logicx-front's Employees page (/audit/employees).
+"""Server side of logicx-front's Employees Worked and Employees Assigned pages
+(/audit/employees-worked, /audit/employees-assigned).
 
-For each active Employee with a User, what they did in a date range: how many
-Enquiries (`jobs`), Job Tasks (`tasks`) and Duties (`duties`) they touched, and
-how many Sales Invoices they made (`sales`).
+`get_employee_stats`: for each active Employee with a User, what they did in a
+date range: how many Enquiries (`jobs`), Job Tasks (`tasks`) and Duties
+(`duties`) they touched, and how many Sales Invoices they made (`sales`).
 
 They touched a job when they posted a Job Activity on it: a comment, a check-in
 or check-out, a photo or document, a location, an estimate or a sub task.
@@ -22,9 +23,16 @@ all, and the records their User Permissions hide are left out. The Duty
 Reportings of the Job Activity get_list let them see, and which Employee each
 Sales Person is, are read with `get_all`.
 
+`get_employee_assignments`: for the same Employees, what is assigned to them
+now: how many open Enquiries (`jobs`) and Job Tasks (`tasks`) they are the
+Assigned To of, open as Jobs and Task Jobs list them (a Status outside the
+Closed group), and how many Duties are theirs (`duties`; a Duty has no
+Status). Counted through `frappe.get_list` too: PermissionError when the user
+may not read Enquiries, Job Tasks or Duties at all.
+
 `deactivate_employee` sets an Employee's Status to Inactive and disables its
 User, with the user's own permissions. `set_employee_status` serves the
-Employee page's Change Status (/audit/employees/<id>): any Status, with the
+Employee page's Change Status (/audit/employee/<id>): any Status, with the
 User enabled for Active and disabled for the rest.
 """
 
@@ -34,8 +42,12 @@ from frappe.utils import add_days, cint, getdate
 
 from logicx_biz.logicx_erp.sales_view import _filters as _sales_filters
 from logicx_biz.logicx_hr.duty_view import DUTY_REPORTING_JOB_TYPE
-from logicx_biz.logicx_hr.mobile_dashboard import ENQUIRY_JOB_TYPE, ROW_LIMIT
+from logicx_biz.logicx_hr.member_dashboard import _closed_statuses
+from logicx_biz.logicx_hr.mobile_dashboard import ENQUIRY_JOB_TYPE
 from logicx_biz.logicx_hr.task_view import JOB_TASK
+
+# the most Employees get_employee_stats sends (logicx-front's choice)
+EMPLOYEE_LIMIT = 1000
 
 
 @frappe.whitelist()
@@ -48,21 +60,13 @@ def get_employee_stats(from_date: str | None = None, to_date: str | None = None)
 	(whether its User is the one logged in), `sales_persons` (the Sales Persons
 	whose Employee they are, A to Z), `jobs`, `tasks` and `duties` (how many
 	Enquiries, Job Tasks and Duties they touched) and `sales` (how many Sales
-	Invoices they made), by name, at most ROW_LIMIT, with `more`.
+	Invoices they made), by name, at most EMPLOYEE_LIMIT, with `more`.
 	"""
 	# getdate(None) would be today
 	from_date = getdate(from_date) if from_date else None
 	to_date = getdate(to_date) if to_date else None
 
-	employees = frappe.get_list(
-		"Employee",
-		fields=["name", "employee_name", "user_id"],
-		filters=[["status", "=", "Active"], ["user_id", "is", "set"]],
-		order_by="employee_name asc",
-		limit=ROW_LIMIT + 1,
-	)
-	more = len(employees) > ROW_LIMIT
-	employees = employees[:ROW_LIMIT]
+	employees, more = _active_employees()
 	touched = _touched_by_user(from_date, to_date)
 	sales_persons = _sales_persons([employee.name for employee in employees])
 
@@ -82,6 +86,37 @@ def get_employee_stats(from_date: str | None = None, to_date: str | None = None)
 				"sales": sum(_sales(from_date, to_date, name) for name in own_sales_persons),
 			}
 		)
+	return {"rows": rows, "more": more}
+
+
+@frappe.whitelist()
+def get_employee_assignments() -> dict:
+	"""What is assigned to each active Employee with a User now.
+
+	`rows` holds each Employee's `employee` (its ID), `employee_name`, `me`
+	(whether its User is the one logged in), `jobs` and `tasks` (how many open
+	Enquiries and Job Tasks they are the Assigned To of: those whose Status
+	isn't in the Closed group, as Jobs and Task Jobs list them) and `duties`
+	(how many Duties are theirs), by name, at most EMPLOYEE_LIMIT, with `more`.
+	"""
+	employees, more = _active_employees()
+	closed = _closed_statuses()
+	jobs = _assigned(ENQUIRY_JOB_TYPE, "assigned_to_employee", closed)
+	tasks = _assigned(JOB_TASK, "assigned_to_employee", closed)
+	# a Duty has no Status: each one counts
+	duties = _assigned("Duty", "employee")
+
+	rows = [
+		{
+			"employee": employee.name,
+			"employee_name": employee.employee_name,
+			"me": employee.user_id == frappe.session.user,
+			"jobs": jobs.get(employee.name, 0),
+			"tasks": tasks.get(employee.name, 0),
+			"duties": duties.get(employee.name, 0),
+		}
+		for employee in employees
+	]
 	return {"rows": rows, "more": more}
 
 
@@ -167,6 +202,39 @@ def _set_user_enabled(user_id: str | None, enabled: bool) -> None:
 	if bool(user.enabled) != enabled:
 		user.enabled = 1 if enabled else 0
 		user.save()
+
+
+def _active_employees() -> tuple[list, bool]:
+	"""The active Employees with a User, by name, at most EMPLOYEE_LIMIT, each
+	with its `name`, `employee_name` and `user_id`; and whether there were
+	more."""
+	employees = frappe.get_list(
+		"Employee",
+		fields=["name", "employee_name", "user_id"],
+		filters=[["status", "=", "Active"], ["user_id", "is", "set"]],
+		order_by="employee_name asc",
+		limit=EMPLOYEE_LIMIT + 1,
+	)
+	return employees[:EMPLOYEE_LIMIT], len(employees) > EMPLOYEE_LIMIT
+
+
+def _assigned(doctype: str, field: str, closed: list | None = None) -> dict:
+	"""{Employee: how many `doctype` records have them in `field`}; with
+	`closed`, leaving out those whose Status is one of them. get_list, so with
+	the user's permissions: PermissionError when they may not read `doctype`
+	at all, and the records their User Permissions hide aren't counted."""
+	filters = [[field, "is", "set"]]
+	# no Status in the group, nothing to leave out
+	if closed:
+		filters.append(["status", "not in", closed])
+	rows = frappe.get_list(
+		doctype,
+		# the aggregate as a dict: this frappe rejects "count(*)" as a string
+		fields=[field, {"COUNT": "*", "as": "assigned"}],
+		filters=filters,
+		group_by=field,
+	)
+	return {row[field]: cint(row.assigned) for row in rows}
 
 
 def _touched_by_user(from_date, to_date) -> dict:

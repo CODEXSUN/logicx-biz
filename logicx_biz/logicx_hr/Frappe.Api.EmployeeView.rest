@@ -1,9 +1,10 @@
 ### What each active Employee with a User did from from_date to to_date,
-	# inclusive (here one date), by name, at most 500 (logicx-front's Employees
-	# page, /audit/employees). `jobs`, `tasks` and `duties` count the Enquiries,
-	# Job Tasks and Duties they posted Job Activity on (a comment, a check-in or
-	# check-out, a photo, a location, an estimate, a sub task); a Duty counts
-	# once, however many of its Duty Reportings were touched. `sales` counts the
+	# inclusive (here one date), by name, at most 1000 (logicx-front's
+	# Employees Worked page, /audit/employees-worked). `jobs`, `tasks` and
+	# `duties` count the Enquiries, Job Tasks and Duties they posted Job
+	# Activity on (a comment, a check-in or check-out, a photo, a location, an
+	# estimate, a sub task); a Duty counts once, however many of its Duty
+	# Reportings were touched. `sales` counts the
 	# submitted Sales Invoices, returns included, whose Sales Team's first row is
 	# one of their `sales_persons` (the Sales Persons whose Employee they are).
 	# Without from_date or to_date, no bound on that side; without both, every
@@ -42,6 +43,44 @@ Authorization: token {{token}}
 # }
 # `me` says the Employee's User is the one logged in.
 # A user who may not read Employees, Job Activity or Sales Invoices: 403,
+# PermissionError.
+
+
+
+
+### What is assigned to each active Employee with a User now, by name, at most
+	# 1000 (logicx-front's Employees Assigned page, /audit/employees-assigned).
+	# `jobs` and `tasks` count the open Enquiries and Job Tasks whose Assigned
+	# To they are (a Status outside the Closed group, as Jobs and Task Jobs list
+	# them); `duties` counts the Duties that are theirs.
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_hr.employee_view.get_employee_assignments
+Authorization: token {{token}}
+
+# {
+#   "data": {
+#     "rows": [
+#       {
+#         "employee": "HR-EMP-00007",
+#         "employee_name": "Meena S",
+#         "me": false,
+#         "jobs": 3,
+#         "tasks": 0,
+#         "duties": 5
+#       },
+#       {
+#         "employee": "HR-EMP-00012",
+#         "employee_name": "Ravi Kumar",
+#         "me": true,
+#         "jobs": 12,
+#         "tasks": 4,
+#         "duties": 2
+#       }
+#     ],
+#     "more": false
+#   }
+# }
+# `me` says the Employee's User is the one logged in.
+# A user who may not read Employees, Enquiries, Job Tasks or Duties: 403,
 # PermissionError.
 
 

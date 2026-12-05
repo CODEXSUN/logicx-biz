@@ -11,6 +11,21 @@ a number make one build, dated by its last commit. A version opens with
 **Database Changes** when `bench migrate` changes tables, columns, indexes or
 data for it: what the model sync does, and what each patch does.
 
+## [0.1.131] - 2026-12-05
+
+### Added
+
+- **`employee_view.get_employee_assignments()`** -- for logicx-front's
+  Employees Assigned page: for each active Employee with a User, by name, at
+  most 1000 (`more` when there were more), how many open Enquiries (`jobs`)
+  and Job Tasks (`tasks`) they are the Assigned To of, open as Jobs and Task
+  Jobs list them (a Status outside the Closed group), and how many Duties are
+  theirs (`duties`). Each `rows` entry has `employee`, `employee_name`, `me`
+  (its User is the one logged in), `jobs`, `tasks` and `duties`. Counted with
+  one GROUP BY each through `frappe.get_list`, so with the user's permissions:
+  `PermissionError` when they may not read Employees, Enquiries, Job Tasks or
+  Duties at all, and what their User Permissions hide isn't counted.
+
 ## [0.1.130] - 2026-12-04
 
 ### Added
