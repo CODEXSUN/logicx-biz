@@ -22,8 +22,10 @@ all, and the records their User Permissions hide are left out. The Duty
 Reportings of the Job Activity get_list let them see, and which Employee each
 Sales Person is, are read with `get_all`.
 
-`deactivate_employee` serves the page's Deactivate: it sets an Employee's
-Status to Inactive and disables its User, with the user's own permissions.
+`deactivate_employee` sets an Employee's Status to Inactive and disables its
+User, with the user's own permissions. `set_employee_status` serves the
+Employee page's Change Status (/audit/employees/<id>): any Status, with the
+User enabled for Active and disabled for the rest.
 """
 
 import frappe
@@ -114,6 +116,57 @@ def deactivate_employee(employee: str) -> dict:
 			user.enabled = 0
 			user.save()
 	return {"employee": doc.name}
+
+
+# the Statuses an Employee can have, as ERPNext's Employee names them
+EMPLOYEE_STATUSES = ("Active", "Inactive", "Suspended", "Left")
+
+
+@frappe.whitelist(methods=["POST"])
+def set_employee_status(employee: str, status: str) -> dict:
+	"""Sets the Employee `employee`'s Status to `status` (Active, Inactive,
+	Suspended or Left), and its User to match: enabled for Active, disabled for
+	the rest, so only an Active Employee can sign in (logicx-front's choice).
+
+	One request, so one transaction: when either save fails, Frappe rolls back
+	both. POST only, as Frappe commits only an unsafe method's writes. Each
+	save checks the user may write the record (PermissionError), and Frappe
+	refuses what it would refuse in the desk, such as Left without a Relieving
+	Date, or disabling the last System Manager. The logged-in user's own
+	Employee is refused (logicx-front's choice), so no one locks themselves out
+	here. A Status, or a User, already as asked is left as it is. Answers with
+	the Employee's `employee` (its ID) and `status`.
+	"""
+	if status not in EMPLOYEE_STATUSES:
+		frappe.throw(_("Status must be one of {0}.").format(", ".join(EMPLOYEE_STATUSES)))
+	doc = frappe.get_doc("Employee", employee)
+	doc.check_permission("write")
+	if doc.user_id and doc.user_id == frappe.session.user:
+		frappe.throw(_("You can't change your own status."))
+
+	# ERPNext refuses to save an Active Employee whose User is disabled: so the
+	# User is enabled before the Employee turns Active, and disabled after it
+	# has left Active
+	active = status == "Active"
+	if active:
+		_set_user_enabled(doc.user_id, True)
+	if doc.status != status:
+		doc.status = status
+		doc.save()
+	if not active:
+		_set_user_enabled(doc.user_id, False)
+	return {"employee": doc.name, "status": doc.status}
+
+
+def _set_user_enabled(user_id: str | None, enabled: bool) -> None:
+	"""Enables or disables the User `user_id`, unless it already is; nothing
+	without one. Read now: saving the Employee may have saved its User too."""
+	if not user_id:
+		return
+	user = frappe.get_doc("User", user_id)
+	if bool(user.enabled) != enabled:
+		user.enabled = 1 if enabled else 0
+		user.save()
 
 
 def _touched_by_user(from_date, to_date) -> dict:

@@ -11,6 +11,23 @@ a number make one build, dated by its last commit. A version opens with
 **Database Changes** when `bench migrate` changes tables, columns, indexes or
 data for it: what the model sync does, and what each patch does.
 
+## [0.1.130] - 2026-12-04
+
+### Added
+
+- **`employee_view.set_employee_status(employee, status)`** (POST only) --
+  for logicx-front's Employee page (Change Status): sets the Employee's
+  Status to `status` (Active, Inactive, Suspended or Left; any other is a
+  `ValidationError`), and its User to match: enabled for Active, disabled for
+  the rest. In one transaction, so both or neither: for Active the User is
+  enabled first, as ERPNext refuses to save an Active Employee whose User is
+  disabled; for the rest the Employee is saved first. Each save checks the
+  user may write the record (`PermissionError`), and Frappe refuses what it
+  would in the desk, such as Left without a Relieving Date, or disabling the
+  last System Manager. The logged-in user's own Employee is refused
+  (`ValidationError`). A Status, or a User, already as asked is left as it
+  is. Answers with the Employee's `employee` and `status`.
+
 ## [0.1.129] - 2026-12-04
 
 ### Added

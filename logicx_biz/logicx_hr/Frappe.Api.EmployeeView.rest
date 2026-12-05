@@ -62,3 +62,27 @@ Content-Type: application/json
 # yourself."
 # An Employee that doesn't exist: 404, DoesNotExistError.
 # Disabling the last System Manager: 417, ValidationError.
+
+
+
+
+### Changes an Employee's Status (the Employee page's Change Status): Active,
+	# Inactive, Suspended or Left, with its User enabled for Active and disabled
+	# for the rest, in one transaction, so both or neither. POST only: Frappe
+	# commits only an unsafe method's writes.
+POST {{baseUrl}}/api/v2/method/logicx_biz.logicx_hr.employee_view.set_employee_status
+Authorization: token {{token}}
+Content-Type: application/json
+
+{ "employee": "HR-EMP-00007", "status": "Suspended" }
+
+# { "data": { "employee": "HR-EMP-00007", "status": "Suspended" } }
+# A user who may not write Employees or Users: 403, PermissionError.
+# The logged-in user's own Employee: 417, ValidationError "You can't change
+# your own status."
+# A status that isn't Active, Inactive, Suspended or Left: 417,
+# ValidationError.
+# Left on an Employee without a Relieving Date: 417, ValidationError "Please
+# enter relieving date."
+# An Employee that doesn't exist: 404, DoesNotExistError.
+# Disabling the last System Manager: 417, ValidationError.
