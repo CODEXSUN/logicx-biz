@@ -11,6 +11,31 @@ a number make one build, dated by its last commit. A version opens with
 **Database Changes** when `bench migrate` changes tables, columns, indexes or
 data for it: what the model sync does, and what each patch does.
 
+## [0.1.133] - 2026-12-07
+
+### Database Changes
+
+- **New table `tabInvoice 2nd Copy`** (Invoice Date, Invoice Number, Invoice
+  Value, Invoice Date Match, Invoice Number Match, Invoice Value Match, Sales
+  Invoice).
+
+### Added
+
+- **Invoice 2nd Copy** (LogicX ERP) -- an invoice's date, number and value as
+  its second copy shows them, checked against the Sales Invoice of that
+  number, for logicx-front's Invoice 2nd Copy page, which reads and adds them
+  through REST v2. On insert, the number gets the Sales Invoice prefix when it
+  doesn't start with it: the prefix of the enabled Document Naming Rule for
+  Sales Invoice with the condition `is_return` = 0, the one of highest
+  priority, and a number of digits alone is padded with zeros to its Digits
+  ("123" is "INV-00123"). Sales Invoice links the submitted invoice of that
+  number, and the read-only Invoice Number Match says there is one (a draft
+  or cancelled one doesn't count), Invoice Date Match that its Posting Date
+  is the Invoice Date, and Invoice Value Match that its Rounded Total (its
+  Grand Total when rounding is disabled on it, in the company's currency) is
+  the Invoice Value. Checked only on insert. Named by hash. TM Accounts may
+  read and create them; TM Admin may also edit and delete them.
+
 ## [0.1.132] - 2026-12-05
 
 ### Changed

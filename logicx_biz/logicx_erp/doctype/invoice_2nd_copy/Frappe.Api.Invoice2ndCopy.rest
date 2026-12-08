@@ -1,0 +1,58 @@
+### A date's Invoice 2nd Copies, as entered (0.1.133; logicx-front's Invoice 2nd Copy page,
+	# /audit/invoice-2nd-copy). A Match of 0 shows that value in red there.
+GET {{baseUrl}}/api/v2/document/Invoice%202nd%20Copy
+	?fields=["name","invoice_date","invoice_number","invoice_value","invoice_date_match","invoice_number_match","invoice_value_match"]
+	&filters={"invoice_date":"2026-12-07"}
+	&order_by=creation asc
+	&limit=1001
+Authorization: token {{token}}
+
+# {
+#   "data": [
+#     {
+#       "name": "a1b2c3d4e5",
+#       "invoice_date": "2026-12-07",
+#       "invoice_number": "INV-00123",
+#       "invoice_value": 4500.0,
+#       "invoice_date_match": 1,
+#       "invoice_number_match": 1,
+#       "invoice_value_match": 0
+#     }
+#   ]
+# }
+# A user who may not read Invoice 2nd Copies (TM Accounts and TM Admin may): 403, PermissionError.
+
+
+
+### Add an Invoice 2nd Copy (logicx-front's [+ Add]). The number may leave out the Sales Invoice
+	# prefix: the prefix of the enabled Document Naming Rule for Sales Invoice with the condition
+	# is_return = 0 is put in front, and a number of digits alone is padded with zeros to its Digits,
+	# so "123" is saved as "INV-00123". Sales Invoice links the submitted invoice of that number;
+	# Invoice Number Match says there is one (a draft or cancelled one doesn't count), Invoice Date
+	# Match that its Posting Date is the date, and Invoice Value Match that its Rounded Total (its
+	# Grand Total when rounding is disabled on it) is the value. Checked only on insert.
+POST {{baseUrl}}/api/v2/document/Invoice%202nd%20Copy
+Authorization: token {{token}}
+Content-Type: application/json
+
+{
+	"invoice_date": "2026-12-07",
+	"invoice_number": "123",
+	"invoice_value": 4500
+}
+
+# {
+#   "data": {
+#     "name": "a1b2c3d4e5",
+#     "invoice_date": "2026-12-07",
+#     "invoice_number": "INV-00123",
+#     "invoice_value": 4500.0,
+#     "invoice_date_match": 1,
+#     "invoice_number_match": 1,
+#     "invoice_value_match": 0,
+#     "sales_invoice": "INV-00123",
+#     ...
+#   }
+# }
+# A user who may not create them: 403, PermissionError. A missing date, number or value: 417,
+# MandatoryError.
