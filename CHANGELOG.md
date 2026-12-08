@@ -11,6 +11,25 @@ a number make one build, dated by its last commit. A version opens with
 **Database Changes** when `bench migrate` changes tables, columns, indexes or
 data for it: what the model sync does, and what each patch does.
 
+## [0.1.134] - 2026-12-08
+
+### Added
+
+- **`sales_view.get_sales_summary(..., pending)` and
+  `sales_view.get_sales_invoices(..., pending)`** -- for logicx-front's Sales
+  and Sales Invoices filter: `pending` "payment" sums or lists only the
+  invoices with payment pending, those whose Outstanding Amount isn't 0 in
+  whole rupees (`ROUND(outstanding_amount, 0)`, as the Daily Sales report's
+  Pending column shows it), so partly or fully unpaid invoices and returns
+  whose credit isn't settled yet; "2nd_copy" only the invoices no Invoice 2nd
+  Copy's Sales Invoice links. Without it, all of them, as before. Any other
+  value is a `ValidationError`. The 2nd copies are read through
+  `frappe.get_list`, so `PermissionError` when the user may not read Invoice
+  2nd Copies. As `get_list` can't join them to the invoices, for "2nd_copy"
+  the invoices are read 1000 at a time: `get_sales_invoices` newest first,
+  until the newest 500 without one are found, and `get_sales_summary` all of
+  the period's, summed in Python instead of with GROUP BY.
+
 ## [0.1.133] - 2026-12-07
 
 ### Database Changes

@@ -88,6 +88,22 @@ Authorization: token {{token}}
 
 
 
+### Only the invoices with payment pending, or (pending=2nd_copy) with their 2nd
+	# copy pending, summed as above (the Sales page's invoice filter), as
+	# get_sales_invoices's `pending` below picks them. For 2nd_copy, every
+	# invoice of the period is read, 1000 at a time, and summed in Python.
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.sales_view.get_sales_summary
+	?group_by=date
+	&month=2026-11
+	&pending=payment
+Authorization: token {{token}}
+
+# The same `rows`, `fiscal_year` and `month` as above, of only those invoices.
+# Another `pending`: 417, ValidationError "Unknown pending: unpaid".
+
+
+
+
 ### The submitted Sales Invoices posted from from_date to to_date, inclusive
 	# (here one date), in posting order, at most 500: the newest, still oldest
 	# first; `more` says there were older ones too. Without from_date or
@@ -158,6 +174,36 @@ Authorization: token {{token}}
 #     "more": false
 #   }
 # }
+
+
+
+
+### Only the invoices with payment pending (the Sales Invoices page's Payment
+	# Pending): an Outstanding Amount that isn't 0 in whole rupees, as the Daily
+	# Sales report's Pending column shows it, so returns with their credit not
+	# yet settled too. The other filters narrow them as above.
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.sales_view.get_sales_invoices
+	?from_date=2026-11-01
+	&to_date=2026-11-30
+	&pending=payment
+Authorization: token {{token}}
+
+# The same rows and `more` as above, only those with payment pending.
+# Another `pending`: 417, ValidationError "Unknown pending: unpaid".
+
+
+
+
+### Only the invoices no Invoice 2nd Copy links yet (2nd Copy Pending): read
+	# 1000 at a time, newest first, until the newest 500 without one are found.
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.sales_view.get_sales_invoices
+	?from_date=2026-11-01
+	&to_date=2026-11-30
+	&pending=2nd_copy
+Authorization: token {{token}}
+
+# The same rows and `more` as above, only those with their 2nd copy pending.
+# A user who may not read Invoice 2nd Copies: 403, PermissionError.
 
 
 
