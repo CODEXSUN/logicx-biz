@@ -1,0 +1,109 @@
+### The submitted Delivery Notes (DCs) summed by Fiscal Year of their
+	# Posting Date, oldest first (0.1.137; logicx-front's Delivery Note
+	# report, /audit/delivery-note). `bills` counts the delivery notes; a value
+	# is the Rounded Total, or the Grand Total on a delivery note with rounding
+	# disabled, in the company's currency. Returns count, as negatives. A date
+	# no Fiscal Year covers goes to its Apr-Mar year, named "2019-2020".
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.delivery_note_view.get_delivery_note_summary
+	?group_by=fiscal_year
+Authorization: token {{token}}
+
+# {
+#   "data": {
+#     "rows": [
+#       { "period": "2025-2026", "bills": 2140, "total_qty": 15230.0, "total_value": 61254300.0 },
+#       { "period": "2026-2027", "bills": 1388, "total_qty": 9874.0, "total_value": 40112800.0 }
+#     ],
+#     "fiscal_year": null,
+#     "month": null
+#   }
+# }
+# A user who may not read Delivery Notes: 403, PermissionError.
+
+
+
+
+### One Fiscal Year's delivery notes by month ("YYYY-MM"), for one Customer.
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.delivery_note_view.get_delivery_note_summary
+	?group_by=month
+	&fiscal_year=2026-2027
+	&customer=CUST-00118
+Authorization: token {{token}}
+
+# {
+#   "data": {
+#     "rows": [
+#       { "period": "2026-10", "bills": 6, "total_qty": 84.0, "total_value": 412600.0 },
+#       { "period": "2026-11", "bills": 1, "total_qty": -3.0, "total_value": -14700.0 }
+#     ],
+#     "fiscal_year": "2026-2027",
+#     "month": null
+#   }
+# }
+# Without fiscal_year: the current Fiscal Year, the one Frappe's today is in.
+# A Fiscal Year that doesn't exist (and isn't "YYYY-YYYY+1"): 404,
+# DoesNotExistError "There is no Fiscal Year 2026."
+
+
+
+
+### The current month's delivery notes by date (the Delivery Note page's
+	# default), only those with billing pending: a % Amount Billed under 100,
+	# and a Status other than Closed (so returns not yet billed too). Without
+	# a month, the one Frappe's today is in; `month` and `fiscal_year` name it.
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.delivery_note_view.get_delivery_note_summary
+	?group_by=date
+	&pending=unbilled
+Authorization: token {{token}}
+
+# {
+#   "data": {
+#     "rows": [
+#       { "period": "2026-12-03", "bills": 3, "total_qty": 41.0, "total_value": 186900.0 }
+#     ],
+#     "fiscal_year": "2026-2027",
+#     "month": "2026-12"
+#   }
+# }
+# A month that isn't "YYYY-MM" (month=2026-13): 417, ValidationError
+# "Not a month: 2026-13". Another `pending`: 417, ValidationError
+# "Unknown pending: payment".
+
+
+
+
+### The submitted Delivery Notes whose Posting Date is from from_date to
+	# to_date, inclusive (here one date), in posting order, at most 500: the
+	# newest, still oldest first; `more` says there were older ones too.
+	# Without from_date or to_date, no bound on that side (and without both,
+	# every date's). `customer` and `pending=unbilled` narrow them as above.
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.delivery_note_view.get_delivery_notes
+	?from_date=2026-12-05
+	&to_date=2026-12-05
+Authorization: token {{token}}
+
+# {
+#   "data": {
+#     "rows": [
+#       {
+#         "name": "MAT-DN-2026-00418",
+#         "posting_date": "2026-12-05",
+#         "customer": "CUST-00118",
+#         "customer_name": "Sri Balaji Cool Point",
+#         "total_qty": 6.0,
+#         "value": 52400.0,
+#         "instructions": "Deliver before 11 am"
+#       },
+#       {
+#         "name": "MAT-DN-RET-2026-00012",
+#         "posting_date": "2026-12-05",
+#         "customer": "CUST-00131",
+#         "customer_name": "",
+#         "total_qty": -1.0,
+#         "value": -8900.0,
+#         "instructions": null
+#       }
+#     ],
+#     "more": false
+#   }
+# }

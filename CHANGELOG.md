@@ -11,6 +11,24 @@ a number make one build, dated by its last commit. A version opens with
 **Database Changes** when `bench migrate` changes tables, columns, indexes or
 data for it: what the model sync does, and what each patch does.
 
+## [0.1.137] - 2026-12-09
+
+### Added
+
+- **`delivery_note_view.get_delivery_note_summary(group_by, fiscal_year,
+  month, customer, pending)` and `delivery_note_view.get_delivery_notes(
+  from_date, to_date, customer, pending)`** -- for logicx-front's Delivery
+  Note and Delivery Note Vouchers pages: the submitted Delivery Notes summed
+  by fiscal year, month or date, and listed for a date range (at most 500,
+  the newest, oldest first), both by their Posting Date. Values, returns and
+  fiscal years are as in `sales_view`, whose helpers it reuses. `pending`
+  "unbilled" keeps the delivery notes with billing pending, by
+  `purchase_receipt_view`'s rule: a % Amount Billed under 100 and a Status
+  other than Closed, so returns not yet billed too; any other `pending` is a
+  `ValidationError`. Each delivery note is listed with its Customer and
+  Instructions. Through `frappe.get_list`, so `PermissionError` when the user
+  may not read Delivery Notes.
+
 ## [0.1.136] - 2026-12-09
 
 ### Added
