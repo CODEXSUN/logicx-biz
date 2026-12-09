@@ -1,0 +1,131 @@
+### The submitted Purchase Invoices summed by Fiscal Year of their Supplier
+	# Invoice Date, oldest first (0.1.135; logicx-front's Purchase report,
+	# /audit/purchase). Invoices without a Supplier Invoice Date are left out.
+	# `bills` counts the invoices; a value is the Rounded Total, or the Grand
+	# Total on an invoice with rounding disabled, in the company's currency.
+	# Returns count, as negatives. A date no Fiscal Year covers goes to its
+	# Apr-Mar year, named "2019-2020".
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.purchase_view.get_purchase_summary
+	?group_by=fiscal_year
+Authorization: token {{token}}
+
+# {
+#   "data": {
+#     "rows": [
+#       { "period": "2025-2026", "bills": 1240, "total_qty": 8410.0, "total_value": 41234567.0 },
+#       { "period": "2026-2027", "bills": 815, "total_qty": 5320.0, "total_value": 27654321.0 }
+#     ],
+#     "fiscal_year": null,
+#     "month": null
+#   }
+# }
+# A user who may not read Purchase Invoices: 403, PermissionError.
+
+
+
+
+### One Fiscal Year's purchases by month ("YYYY-MM"), from one Supplier.
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.purchase_view.get_purchase_summary
+	?group_by=month
+	&fiscal_year=2026-2027
+	&supplier=SUP-00042
+Authorization: token {{token}}
+
+# {
+#   "data": {
+#     "rows": [
+#       { "period": "2026-10", "bills": 4, "total_qty": 60.0, "total_value": 312400.0 },
+#       { "period": "2026-11", "bills": 1, "total_qty": -5.0, "total_value": -21800.0 }
+#     ],
+#     "fiscal_year": "2026-2027",
+#     "month": null
+#   }
+# }
+# Without fiscal_year: the current Fiscal Year, the one Frappe's today is in.
+# A Fiscal Year that doesn't exist (and isn't "YYYY-YYYY+1"): 404,
+# DoesNotExistError "There is no Fiscal Year 2026."
+
+
+
+
+### The current month's purchases by date (the Purchase page's default), only
+	# those with payment pending: an Outstanding Amount that isn't 0 in whole
+	# rupees. Without a month, the one Frappe's today is in; `month` and
+	# `fiscal_year` name it.
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.purchase_view.get_purchase_summary
+	?group_by=date
+	&pending=payment
+Authorization: token {{token}}
+
+# {
+#   "data": {
+#     "rows": [
+#       { "period": "2026-12-02", "bills": 3, "total_qty": 42.0, "total_value": 186500.0 }
+#     ],
+#     "fiscal_year": "2026-2027",
+#     "month": "2026-12"
+#   }
+# }
+# A month that isn't "YYYY-MM" (month=2026-13): 417, ValidationError
+# "Not a month: 2026-13". Another `pending`: 417, ValidationError
+# "Unknown pending: 2nd_copy".
+
+
+
+
+### The submitted Purchase Invoices whose Supplier Invoice Date is from
+	# from_date to to_date, inclusive (here one date), by that date, then as
+	# posted, at most 500: the newest, still oldest first; `more` says there
+	# were older ones too. Without from_date or to_date, no bound on that side
+	# (and without both, every date's). `supplier` and `pending=payment`
+	# narrow them as above.
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.purchase_view.get_purchase_invoices
+	?from_date=2026-12-05
+	&to_date=2026-12-05
+Authorization: token {{token}}
+
+# {
+#   "data": {
+#     "rows": [
+#       {
+#         "name": "ACC-PINV-2026-00123",
+#         "bill_no": "SRT/2026/881",
+#         "bill_date": "2026-12-05",
+#         "supplier": "SUP-00042",
+#         "supplier_name": "Sri Ram Traders",
+#         "total_qty": 4.0,
+#         "value": 48200.0,
+#         "remarks": "Against PO-00311"
+#       },
+#       {
+#         "name": "ACC-PINV-2026-00124",
+#         "bill_no": null,
+#         "bill_date": "2026-12-05",
+#         "supplier": "SUP-00057",
+#         "supplier_name": "",
+#         "total_qty": -2.0,
+#         "value": -12600.0,
+#         "remarks": null
+#       }
+#     ],
+#     "more": false
+#   }
+# }
+
+
+
+
+### Suppliers whose ID or name contains the text, by name, at most 20 (the
+	# Purchase report's Supplier filter). Disabled ones too.
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.purchase_view.search_suppliers
+	?txt=ram
+Authorization: token {{token}}
+
+# {
+#   "data": {
+#     "rows": [
+#       { "name": "SUP-00042", "supplier_name": "Sri Ram Traders" }
+#     ]
+#   }
+# }
+# A user who may not read Suppliers: 403, PermissionError.

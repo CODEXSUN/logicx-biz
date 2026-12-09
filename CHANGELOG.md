@@ -11,6 +11,24 @@ a number make one build, dated by its last commit. A version opens with
 **Database Changes** when `bench migrate` changes tables, columns, indexes or
 data for it: what the model sync does, and what each patch does.
 
+## [0.1.135] - 2026-12-09
+
+### Added
+
+- **`purchase_view.get_purchase_summary(group_by, fiscal_year, month,
+  supplier, pending)`, `purchase_view.get_purchase_invoices(from_date,
+  to_date, supplier, pending)` and `purchase_view.search_suppliers(txt)`** --
+  for logicx-front's Purchase and Purchase Invoices pages: the submitted
+  Purchase Invoices summed by fiscal year, month or date, and listed for a
+  date range (at most 500, the newest, oldest first), both by their Supplier
+  Invoice Date (`bill_date`), so invoices without one are left out. Values,
+  returns, fiscal years and `pending` "payment" are as in `sales_view`, whose
+  helpers it reuses; any other `pending` is a `ValidationError`. Each invoice
+  is listed with its Supplier Invoice No, Supplier and Remarks.
+  `search_suppliers` finds at most 20 Suppliers by ID or name. Through
+  `frappe.get_list`, so `PermissionError` when the user may not read Purchase
+  Invoices (or Suppliers).
+
 ## [0.1.134] - 2026-12-08
 
 ### Added
