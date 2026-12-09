@@ -11,6 +11,23 @@ a number make one build, dated by its last commit. A version opens with
 **Database Changes** when `bench migrate` changes tables, columns, indexes or
 data for it: what the model sync does, and what each patch does.
 
+## [0.1.136] - 2026-12-09
+
+### Added
+
+- **`purchase_receipt_view.get_receipt_summary(group_by, fiscal_year, month,
+  supplier, pending)` and `purchase_receipt_view.get_purchase_receipts(from_date,
+  to_date, supplier, pending)`** -- for logicx-front's Purchase Receipt and
+  Purchase Receipt Vouchers pages: the submitted Purchase Receipts summed by
+  fiscal year, month or date, and listed for a date range (at most 500, the
+  newest, oldest first), both by their Posting Date. Values, returns and
+  fiscal years are as in `sales_view`, whose helpers it reuses. `pending`
+  "unbilled" keeps the receipts with billing pending: a % Amount Billed under
+  100 and a Status other than Closed, so returns not yet billed too; any
+  other `pending` is a `ValidationError`. Each receipt is listed with its
+  Supplier Delivery Note, Supplier and Remarks. Through `frappe.get_list`, so
+  `PermissionError` when the user may not read Purchase Receipts.
+
 ## [0.1.135] - 2026-12-09
 
 ### Added
