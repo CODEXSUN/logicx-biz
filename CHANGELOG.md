@@ -11,6 +11,19 @@ a number make one build, dated by its last commit. A version opens with
 **Database Changes** when `bench migrate` changes tables, columns, indexes or
 data for it: what the model sync does, and what each patch does.
 
+## [0.1.138] - 2026-12-10
+
+### Changed
+
+- **`delivery_note_view.get_delivery_note_summary(..., pending)`,
+  `delivery_note_view.get_delivery_notes(..., pending)`,
+  `purchase_receipt_view.get_receipt_summary(..., pending)` and
+  `purchase_receipt_view.get_purchase_receipts(..., pending)`** -- `pending`
+  "unbilled" also leaves out the delivery notes and receipts whose Status is
+  Return Issued, those returned in full (a % Returned of 100), at
+  logicx-front's request. Returns themselves (Status Return) not yet billed
+  still count.
+
 ## [0.1.137] - 2026-12-09
 
 ### Added

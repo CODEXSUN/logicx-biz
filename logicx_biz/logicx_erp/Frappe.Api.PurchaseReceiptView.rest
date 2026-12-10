@@ -49,8 +49,9 @@ Authorization: token {{token}}
 
 ### The current month's receipts by date (the Purchase Receipt page's
 	# default), only those with billing pending: a % Amount Billed under 100,
-	# and a Status other than Closed (so returns not yet billed too). Without
-	# a month, the one Frappe's today is in; `month` and `fiscal_year` name it.
+	# and a Status other than Closed (so returns not yet billed too) or Return
+	# Issued (those returned in full). Without a month, the one Frappe's today
+	# is in; `month` and `fiscal_year` name it.
 GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.purchase_receipt_view.get_receipt_summary
 	?group_by=date
 	&pending=unbilled

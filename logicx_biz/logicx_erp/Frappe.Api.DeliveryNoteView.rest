@@ -49,8 +49,9 @@ Authorization: token {{token}}
 
 ### The current month's delivery notes by date (the Delivery Note page's
 	# default), only those with billing pending: a % Amount Billed under 100,
-	# and a Status other than Closed (so returns not yet billed too). Without
-	# a month, the one Frappe's today is in; `month` and `fiscal_year` name it.
+	# and a Status other than Closed (so returns not yet billed too) or Return
+	# Issued (those returned in full). Without a month, the one Frappe's today
+	# is in; `month` and `fiscal_year` name it.
 GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.delivery_note_view.get_delivery_note_summary
 	?group_by=date
 	&pending=unbilled

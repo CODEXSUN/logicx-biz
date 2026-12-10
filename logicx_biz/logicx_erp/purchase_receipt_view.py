@@ -54,9 +54,10 @@ def _filters(from_date=None, to_date=None, supplier=None, pending=None) -> list:
 	"""get_list filters for the submitted Purchase Receipts the report covers,
 	from `from_date` to `to_date`. `pending` "unbilled" keeps those with
 	billing pending: a % Amount Billed under 100, as ERPNext's To Bill and
-	Partly Billed statuses take it, but not Closed ones (the user's choice), so
-	returns not yet billed too. A fresh list each time: get_list may rework the
-	list it is given in place."""
+	Partly Billed statuses take it, but not Closed ones, nor Return Issued ones
+	(those returned in full) (the user's choices), so returns (Return) not yet
+	billed too. A fresh list each time: get_list may rework the list it is
+	given in place."""
 	filters = [["docstatus", "=", 1]]
 	if from_date:
 		filters.append(["posting_date", ">=", str(from_date)])
@@ -66,7 +67,7 @@ def _filters(from_date=None, to_date=None, supplier=None, pending=None) -> list:
 		filters.append(["supplier", "=", supplier])
 	if pending == "unbilled":
 		filters.append(["per_billed", "<", 100])
-		filters.append(["status", "!=", "Closed"])
+		filters.append(["status", "not in", ["Closed", "Return Issued"]])
 	return filters
 
 
@@ -182,7 +183,8 @@ def get_purchase_receipts(
 	side; without both, every date's.
 
 	`pending` "unbilled" narrows them to those with billing pending: a %
-	Amount Billed under 100, and not Closed; without it, all of them.
+	Amount Billed under 100, and neither Closed nor Return Issued; without it,
+	all of them.
 
 	`rows` holds each receipt's `name`, `posting_date`,
 	`supplier_delivery_note` (the Supplier's delivery challan number),

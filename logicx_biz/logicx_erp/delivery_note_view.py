@@ -51,9 +51,10 @@ def _filters(from_date=None, to_date=None, customer=None, pending=None) -> list:
 	"""get_list filters for the submitted Delivery Notes the report covers,
 	from `from_date` to `to_date`. `pending` "unbilled" keeps those with
 	billing pending: a % Amount Billed under 100, as ERPNext's To Bill status
-	takes it, but not Closed ones, so returns not yet billed too (the user's
-	choice, as for Purchase Receipts). A fresh list each time: get_list may
-	rework the list it is given in place."""
+	takes it, but not Closed ones, nor Return Issued ones (those returned in
+	full), so returns (Return) not yet billed too (the user's choice, as for
+	Purchase Receipts). A fresh list each time: get_list may rework the list
+	it is given in place."""
 	filters = [["docstatus", "=", 1]]
 	if from_date:
 		filters.append(["posting_date", ">=", str(from_date)])
@@ -63,7 +64,7 @@ def _filters(from_date=None, to_date=None, customer=None, pending=None) -> list:
 		filters.append(["customer", "=", customer])
 	if pending == "unbilled":
 		filters.append(["per_billed", "<", 100])
-		filters.append(["status", "!=", "Closed"])
+		filters.append(["status", "not in", ["Closed", "Return Issued"]])
 	return filters
 
 
@@ -173,7 +174,8 @@ def get_delivery_notes(
 	side; without both, every date's.
 
 	`pending` "unbilled" narrows them to those with billing pending: a %
-	Amount Billed under 100, and not Closed; without it, all of them.
+	Amount Billed under 100, and neither Closed nor Return Issued; without it,
+	all of them.
 
 	`rows` holds each delivery note's `name`, `posting_date`, `customer`,
 	`customer_name`, `total_qty`, `value` and `instructions`. `more` says the
