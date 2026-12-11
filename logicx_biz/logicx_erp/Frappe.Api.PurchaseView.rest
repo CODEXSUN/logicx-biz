@@ -3,8 +3,8 @@
 	# /audit/purchase). Invoices without a Supplier Invoice Date are left out.
 	# `bills` counts the invoices; a value is the Rounded Total, or the Grand
 	# Total on an invoice with rounding disabled, in the company's currency.
-	# Returns count, as negatives. A date no Fiscal Year covers goes to its
-	# Apr-Mar year, named "2019-2020".
+	# Returns (debit notes) are left out without `returns` (0.1.139; below). A
+	# date no Fiscal Year covers goes to its Apr-Mar year, named "2019-2020".
 GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.purchase_view.get_purchase_summary
 	?group_by=fiscal_year
 Authorization: token {{token}}
@@ -24,11 +24,13 @@ Authorization: token {{token}}
 
 
 
-### One Fiscal Year's purchases by month ("YYYY-MM"), from one Supplier.
+### One Fiscal Year's purchases by month ("YYYY-MM"), from one Supplier;
+	# returns=include keeps the returns (debit notes), as negatives.
 GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.purchase_view.get_purchase_summary
 	?group_by=month
 	&fiscal_year=2026-2027
 	&supplier=SUP-00042
+	&returns=include
 Authorization: token {{token}}
 
 # {
@@ -73,15 +75,39 @@ Authorization: token {{token}}
 
 
 
+### Only the returns (debit notes: Is Return set), summed as above (the
+	# Purchase page's Returns filter): returns=only. returns=exclude, the
+	# default, leaves them out, and returns=include keeps them with the rest.
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.purchase_view.get_purchase_summary
+	?group_by=date
+	&month=2026-12
+	&returns=only
+Authorization: token {{token}}
+
+# {
+#   "data": {
+#     "rows": [
+#       { "period": "2026-12-05", "bills": 1, "total_qty": -2.0, "total_value": -12600.0 }
+#     ],
+#     "fiscal_year": "2026-2027",
+#     "month": "2026-12"
+#   }
+# }
+# Another `returns`: 417, ValidationError "Unknown returns: all".
+
+
+
+
 ### The submitted Purchase Invoices whose Supplier Invoice Date is from
 	# from_date to to_date, inclusive (here one date), by that date, then as
 	# posted, at most 500: the newest, still oldest first; `more` says there
 	# were older ones too. Without from_date or to_date, no bound on that side
-	# (and without both, every date's). `supplier` and `pending=payment`
-	# narrow them as above.
+	# (and without both, every date's). `supplier`, `pending=payment` and
+	# `returns` (here include, keeping the returns) narrow them as above.
 GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.purchase_view.get_purchase_invoices
 	?from_date=2026-12-05
 	&to_date=2026-12-05
+	&returns=include
 Authorization: token {{token}}
 
 # {

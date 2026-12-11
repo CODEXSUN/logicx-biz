@@ -2,8 +2,9 @@
 	# Posting Date, oldest first (0.1.137; logicx-front's Delivery Note
 	# report, /audit/delivery-note). `bills` counts the delivery notes; a value
 	# is the Rounded Total, or the Grand Total on a delivery note with rounding
-	# disabled, in the company's currency. Returns count, as negatives. A date
-	# no Fiscal Year covers goes to its Apr-Mar year, named "2019-2020".
+	# disabled, in the company's currency. Returns are left out without
+	# `returns` (0.1.139; below). A date no Fiscal Year covers goes to its
+	# Apr-Mar year, named "2019-2020".
 GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.delivery_note_view.get_delivery_note_summary
 	?group_by=fiscal_year
 Authorization: token {{token}}
@@ -23,11 +24,13 @@ Authorization: token {{token}}
 
 
 
-### One Fiscal Year's delivery notes by month ("YYYY-MM"), for one Customer.
+### One Fiscal Year's delivery notes by month ("YYYY-MM"), for one Customer;
+	# returns=include keeps the returns, as negatives.
 GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.delivery_note_view.get_delivery_note_summary
 	?group_by=month
 	&fiscal_year=2026-2027
 	&customer=CUST-00118
+	&returns=include
 Authorization: token {{token}}
 
 # {
@@ -49,9 +52,9 @@ Authorization: token {{token}}
 
 ### The current month's delivery notes by date (the Delivery Note page's
 	# default), only those with billing pending: a % Amount Billed under 100,
-	# and a Status other than Closed (so returns not yet billed too) or Return
-	# Issued (those returned in full). Without a month, the one Frappe's today
-	# is in; `month` and `fiscal_year` name it.
+	# and a Status other than Closed (so returns not yet billed too, where
+	# `returns` keeps them) or Return Issued (those returned in full). Without
+	# a month, the one Frappe's today is in; `month` and `fiscal_year` name it.
 GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.delivery_note_view.get_delivery_note_summary
 	?group_by=date
 	&pending=unbilled
@@ -73,14 +76,39 @@ Authorization: token {{token}}
 
 
 
+### Only the returns (Is Return set), summed as above (the Delivery Note
+	# page's Returns filter): returns=only. returns=exclude, the default,
+	# leaves them out, and returns=include keeps them with the rest.
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.delivery_note_view.get_delivery_note_summary
+	?group_by=date
+	&month=2026-12
+	&returns=only
+Authorization: token {{token}}
+
+# {
+#   "data": {
+#     "rows": [
+#       { "period": "2026-12-05", "bills": 1, "total_qty": -1.0, "total_value": -8900.0 }
+#     ],
+#     "fiscal_year": "2026-2027",
+#     "month": "2026-12"
+#   }
+# }
+# Another `returns`: 417, ValidationError "Unknown returns: all".
+
+
+
+
 ### The submitted Delivery Notes whose Posting Date is from from_date to
 	# to_date, inclusive (here one date), in posting order, at most 500: the
 	# newest, still oldest first; `more` says there were older ones too.
 	# Without from_date or to_date, no bound on that side (and without both,
-	# every date's). `customer` and `pending=unbilled` narrow them as above.
+	# every date's). `customer`, `pending=unbilled` and `returns` (here
+	# include, keeping the returns) narrow them as above.
 GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.delivery_note_view.get_delivery_notes
 	?from_date=2026-12-05
 	&to_date=2026-12-05
+	&returns=include
 Authorization: token {{token}}
 
 # {

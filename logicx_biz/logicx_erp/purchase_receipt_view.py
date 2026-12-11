@@ -4,18 +4,19 @@ The report sums the submitted Purchase Receipts (GRNs) by fiscal year, then by
 month of one fiscal year, then by date of one month (`get_receipt_summary`),
 and lists the receipts of a date range, or of every date
 (`get_purchase_receipts`), both by their Posting Date. Each can be narrowed to
-a Supplier and to the receipts with billing pending. The page's Supplier
-filter is purchase_view's `search_suppliers`.
+a Supplier, to the receipts with billing pending, and by their returns
+(`returns`). The page's Supplier filter is purchase_view's `search_suppliers`.
 
 A receipt's value is its Rounded Total, or its Grand Total when rounding is
 disabled on it, in the company's currency, as sales_view takes an invoice's.
-Returns count, with a negative qty and value; drafts and cancelled receipts
-don't.
+Returns (Is Return set) are left out unless `returns` keeps them, and then
+count with a negative qty and value; drafts and cancelled receipts don't
+count.
 
 Through `frappe.get_list`, so a user sees only what their own permissions
 allow: PermissionError when they may not read Purchase Receipts at all, and
-the records their User Permissions hide are left out. The fiscal years and
-months are sales_view's.
+the records their User Permissions hide are left out. The fiscal years,
+months and `returns` are sales_view's.
 """
 
 import frappe
@@ -26,10 +27,12 @@ from logicx_biz.logicx_erp.sales_view import (
 	GROUP_BY,
 	NEWEST_FIRST,
 	ROW_LIMIT,
+	_check_returns,
 	_fiscal_year_dates,
 	_fiscal_year_of,
 	_fiscal_years,
 	_month_dates,
+	_returns_filters,
 )
 
 # what `pending` narrows the receipts to: those with billing pending
@@ -50,15 +53,16 @@ RECEIPT_FIELDS = (
 )
 
 
-def _filters(from_date=None, to_date=None, supplier=None, pending=None) -> list:
+def _filters(from_date=None, to_date=None, supplier=None, pending=None, returns="include") -> list:
 	"""get_list filters for the submitted Purchase Receipts the report covers,
-	from `from_date` to `to_date`. `pending` "unbilled" keeps those with
+	from `from_date` to `to_date`, with their returns as `returns` says
+	(sales_view's _returns_filters). `pending` "unbilled" keeps those with
 	billing pending: a % Amount Billed under 100, as ERPNext's To Bill and
 	Partly Billed statuses take it, but not Closed ones, nor Return Issued ones
 	(those returned in full) (the user's choices), so returns (Return) not yet
-	billed too. A fresh list each time: get_list may rework the list it is
-	given in place."""
-	filters = [["docstatus", "=", 1]]
+	billed too, where `returns` keeps them. A fresh list each time: get_list
+	may rework the list it is given in place."""
+	filters = [["docstatus", "=", 1], *_returns_filters(returns)]
 	if from_date:
 		filters.append(["posting_date", ">=", str(from_date)])
 	if to_date:
@@ -77,10 +81,10 @@ def _check_pending(pending: str | None):
 		frappe.throw(_("Unknown pending: {0}").format(escape_html(pending)))
 
 
-def _sum_by_date(from_date, to_date, supplier, pending=None) -> dict:
+def _sum_by_date(from_date, to_date, supplier, pending=None, returns="include") -> dict:
 	"""{Posting Date: {bills, total_qty, total_value}}, oldest first: one GROUP
 	BY, read in full, as a date range has a row per date at most."""
-	filter_args = (from_date, to_date, supplier, pending)
+	filter_args = (from_date, to_date, supplier, pending, returns)
 	totals = {}
 	for row in frappe.get_list(
 		"Purchase Receipt",
@@ -125,12 +129,13 @@ def get_receipt_summary(
 	month: str | None = None,
 	supplier: str | None = None,
 	pending: str | None = None,
+	returns: str = "exclude",
 ) -> dict:
 	"""The submitted Purchase Receipts summed by period of their Posting Date,
 	oldest first, as sales_view.get_sales_summary sums the Sales Invoices:
 	`group_by` "fiscal_year", "month" (of `fiscal_year`) or "date" (of
-	`month`), the current one without them. `supplier` and `pending` narrow
-	the receipts as get_purchase_receipts's do.
+	`month`), the current one without them. `supplier`, `pending` and
+	`returns` narrow the receipts as get_purchase_receipts's do.
 
 	The same `rows` (`period`, `bills`, `total_qty`, `total_value`),
 	`fiscal_year` and `month` as get_sales_summary sends; `bills` counts the
@@ -139,6 +144,7 @@ def get_receipt_summary(
 	if group_by not in GROUP_BY:
 		frappe.throw(_("Unknown group_by: {0}").format(escape_html(group_by)))
 	_check_pending(pending)
+	_check_returns(returns)
 
 	fiscal_years = _fiscal_years()
 	from_date = to_date = None
@@ -155,7 +161,7 @@ def get_receipt_summary(
 		fiscal_year = _fiscal_year_of(from_date, fiscal_years)
 
 	rows = {}
-	for day, totals in _sum_by_date(from_date, to_date, supplier, pending).items():
+	for day, totals in _sum_by_date(from_date, to_date, supplier, pending, returns).items():
 		if group_by == "fiscal_year":
 			period = _fiscal_year_of(day, fiscal_years)
 		elif group_by == "month":
@@ -176,6 +182,7 @@ def get_purchase_receipts(
 	to_date: str | None = None,
 	supplier: str | None = None,
 	pending: str | None = None,
+	returns: str = "exclude",
 ) -> dict:
 	"""The submitted Purchase Receipts whose Posting Date is from `from_date`
 	to `to_date`, inclusive, in posting order (by Posting Date, then Posting
@@ -184,7 +191,8 @@ def get_purchase_receipts(
 
 	`pending` "unbilled" narrows them to those with billing pending: a %
 	Amount Billed under 100, and neither Closed nor Return Issued; without it,
-	all of them.
+	all of them. `returns` (sales_view's RETURNS) "exclude", the default,
+	leaves the returns out, "include" keeps them, and "only" keeps them alone.
 
 	`rows` holds each receipt's `name`, `posting_date`,
 	`supplier_delivery_note` (the Supplier's delivery challan number),
@@ -193,6 +201,7 @@ def get_purchase_receipts(
 	oldest first (logicx-front's choice).
 	"""
 	_check_pending(pending)
+	_check_returns(returns)
 
 	# getdate(None) would be today
 	from_date = getdate(from_date) if from_date else None
@@ -201,7 +210,7 @@ def get_purchase_receipts(
 	receipts = frappe.get_list(
 		"Purchase Receipt",
 		fields=list(RECEIPT_FIELDS),
-		filters=_filters(from_date, to_date, supplier, pending),
+		filters=_filters(from_date, to_date, supplier, pending, returns),
 		order_by=NEWEST_FIRST,
 		limit=ROW_LIMIT + 1,
 	)

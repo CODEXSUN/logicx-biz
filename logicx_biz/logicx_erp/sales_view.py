@@ -4,14 +4,16 @@ The report sums the submitted Sales Invoices by fiscal year, then by month of
 one fiscal year, then by date of one month (`get_sales_summary`), and lists
 the invoices of a date range, or of every date (`get_sales_invoices`). Each
 can be narrowed to a Customer and to a Sales Person: the first row of an
-invoice's Sales Team, as the Daily Sales report reads it; and to the invoices
+invoice's Sales Team, as the Daily Sales report reads it; to the invoices
 with payment pending, or with their 2nd copy pending (no Invoice 2nd Copy links
-them yet). `search_customers` serves the page's Customer filter.
+them yet); and by their returns (`returns`). `search_customers` serves the
+page's Customer filter.
 
 An invoice's value is its Rounded Total, or its Grand Total when rounding is
 disabled on it (ERPNext then leaves its Rounded Total at 0), in the company's
-currency. Returns count, with a negative qty and value; drafts and cancelled
-invoices don't.
+currency. Returns (credit notes: Is Return set) are left out unless `returns`
+keeps them, and then count with a negative qty and value; drafts and
+cancelled invoices don't count.
 
 Through `frappe.get_list`, so a user sees only what their own permissions
 allow: PermissionError when they may not read Sales Invoices (or Customers, or
@@ -42,6 +44,11 @@ CUSTOMER_LIMIT = 20
 # their 2nd copy pending (logicx-front's filter)
 PENDING = ("payment", "2nd_copy")
 
+# what `returns` does with the returns (Is Return set: credit notes, debit
+# notes, DC and GRN returns): leave them out, the default; keep them too; or
+# keep them alone (logicx-front's filter)
+RETURNS = ("exclude", "include", "only")
+
 # how many invoices are read at a time while looking for the ones no Invoice
 # 2nd Copy links
 COPY_SCAN_PAGE = 1000
@@ -64,10 +71,26 @@ NEWEST_FIRST = "posting_date desc, posting_time desc, name desc"
 OLDEST_FIRST = "posting_date asc, posting_time asc, name asc"
 
 
-def _filters(from_date=None, to_date=None, sales_person=None, customer=None) -> list:
-	"""get_list filters for the submitted Sales Invoices the report covers. A
-	fresh list each time: get_list may rework the list it is given in place."""
-	filters = [["docstatus", "=", 1]]
+def _returns_filters(returns: str) -> list:
+	"""get_list filters for `returns` (one of RETURNS), on a doctype with Is
+	Return (`is_return`): "exclude" leaves the returns out, "only" keeps them
+	alone, and "include" keeps them with the rest."""
+	if returns == "include":
+		return []
+	return [["is_return", "=", 1 if returns == "only" else 0]]
+
+
+def _check_returns(returns: str):
+	"""ValidationError unless `returns` is one of RETURNS."""
+	if returns not in RETURNS:
+		frappe.throw(_("Unknown returns: {0}").format(escape_html(returns or "")))
+
+
+def _filters(from_date=None, to_date=None, sales_person=None, customer=None, returns="include") -> list:
+	"""get_list filters for the submitted Sales Invoices the report covers,
+	with their returns as `returns` says (_returns_filters). A fresh list each
+	time: get_list may rework the list it is given in place."""
+	filters = [["docstatus", "=", 1], *_returns_filters(returns)]
 	if from_date:
 		filters.append(["posting_date", ">=", str(from_date)])
 	if to_date:
@@ -148,12 +171,12 @@ def _sum_without_2nd_copy(filter_args: tuple) -> dict:
 	return totals
 
 
-def _sum_by_date(from_date, to_date, sales_person, customer, pending=None) -> dict:
+def _sum_by_date(from_date, to_date, sales_person, customer, pending=None, returns="include") -> dict:
 	"""{posting date: {bills, total_qty, total_value}}, oldest first: one
 	GROUP BY, read in full, as a date range has a row per date at most.
-	Narrowed by `pending` as get_sales_invoices is: for "2nd_copy", summed by
-	_sum_without_2nd_copy instead."""
-	filter_args = (from_date, to_date, sales_person, customer)
+	Narrowed by `pending` and `returns` as get_sales_invoices is: for
+	"2nd_copy", summed by _sum_without_2nd_copy instead."""
+	filter_args = (from_date, to_date, sales_person, customer, returns)
 	if pending == "2nd_copy":
 		return _sum_without_2nd_copy(filter_args)
 
@@ -256,6 +279,7 @@ def get_sales_summary(
 	sales_person: str | None = None,
 	customer: str | None = None,
 	pending: str | None = None,
+	returns: str = "exclude",
 ) -> dict:
 	"""The submitted Sales Invoices summed by period, oldest first.
 
@@ -264,8 +288,8 @@ def get_sales_summary(
 	`fiscal_year`, by month ("2026-11"); "date": the invoices of `month`
 	("YYYY-MM"), by date ("2026-11-05"). Only periods with invoices are listed.
 	Without a `fiscal_year` or `month`, the current one: the one Frappe's today
-	(in its System Settings time zone) is in. `pending` narrows the invoices as
-	get_sales_invoices's does.
+	(in its System Settings time zone) is in. `pending` and `returns` narrow
+	the invoices as get_sales_invoices's do.
 
 	`rows` holds each period's `period`, `bills` (how many invoices),
 	`total_qty` and `total_value`. `fiscal_year` names the Fiscal Year the rows
@@ -275,6 +299,7 @@ def get_sales_summary(
 	if group_by not in GROUP_BY:
 		frappe.throw(_("Unknown group_by: {0}").format(escape_html(group_by)))
 	_check_pending(pending)
+	_check_returns(returns)
 
 	fiscal_years = _fiscal_years()
 	from_date = to_date = None
@@ -291,7 +316,7 @@ def get_sales_summary(
 		fiscal_year = _fiscal_year_of(from_date, fiscal_years)
 
 	rows = {}
-	for day, totals in _sum_by_date(from_date, to_date, sales_person, customer, pending).items():
+	for day, totals in _sum_by_date(from_date, to_date, sales_person, customer, pending, returns).items():
 		if group_by == "fiscal_year":
 			period = _fiscal_year_of(day, fiscal_years)
 		elif group_by == "month":
@@ -313,6 +338,7 @@ def get_sales_invoices(
 	sales_person: str | None = None,
 	customer: str | None = None,
 	pending: str | None = None,
+	returns: str = "exclude",
 ) -> dict:
 	"""The submitted Sales Invoices posted from `from_date` to `to_date`,
 	inclusive, in posting order. Without one of them, the range has no bound on
@@ -321,7 +347,9 @@ def get_sales_invoices(
 	`pending` "payment" narrows them to those with payment pending
 	(_pending_or_filters), and "2nd_copy" to those no Invoice 2nd Copy links
 	yet (_uncopied_invoices, read only until enough are found); without it,
-	all of them.
+	all of them. `returns` (one of RETURNS) "exclude", the default, leaves the
+	returns (credit notes) out, "include" keeps them, and "only" keeps them
+	alone.
 
 	`rows` holds each invoice's `name`, `posting_date`, `customer`,
 	`customer_name`, `sales_person` (its Sales Team's first; None without one),
@@ -329,11 +357,12 @@ def get_sales_invoices(
 	newest ROW_LIMIT are sent, still oldest first (logicx-front's choice).
 	"""
 	_check_pending(pending)
+	_check_returns(returns)
 
 	# getdate(None) would be today
 	from_date = getdate(from_date) if from_date else None
 	to_date = getdate(to_date) if to_date else None
-	filter_args = (from_date, to_date, sales_person, customer)
+	filter_args = (from_date, to_date, sales_person, customer, returns)
 
 	if pending == "2nd_copy":
 		invoices = list(islice(_uncopied_invoices(filter_args, NEWEST_FIRST), ROW_LIMIT + 1))

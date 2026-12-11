@@ -1,8 +1,9 @@
 ### The submitted Sales Invoices summed by Fiscal Year, oldest first (0.1.127;
 	# logicx-front's Sales report, /audit/sales). `bills` counts the invoices;
 	# a value is the Rounded Total, or the Grand Total on an invoice with rounding
-	# disabled, in the company's currency. Returns count, as negatives. A date no
-	# Fiscal Year covers goes to its Apr-Mar year, named "2019-2020".
+	# disabled, in the company's currency. Returns (credit notes) are left out
+	# without `returns` (0.1.139; below). A date no Fiscal Year covers goes to
+	# its Apr-Mar year, named "2019-2020".
 GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.sales_view.get_sales_summary
 	?group_by=fiscal_year
 Authorization: token {{token}}
@@ -23,12 +24,14 @@ Authorization: token {{token}}
 
 
 ### One Fiscal Year's sales by month ("YYYY-MM"), narrowed to a Sales Person (the
-	# first row of an invoice's Sales Team) and a Customer, either or both.
+	# first row of an invoice's Sales Team) and a Customer, either or both;
+	# returns=include keeps the returns (credit notes), as negatives.
 GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.sales_view.get_sales_summary
 	?group_by=month
 	&fiscal_year=2026-2027
 	&sales_person=Ravi Kumar
 	&customer=CUST-00731
+	&returns=include
 Authorization: token {{token}}
 
 # {
@@ -104,14 +107,38 @@ Authorization: token {{token}}
 
 
 
+### Only the returns (credit notes: Is Return set), summed as above (the Sales
+	# page's Returns filter): returns=only. returns=exclude, the default, leaves
+	# them out, and returns=include keeps them with the rest.
+GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.sales_view.get_sales_summary
+	?group_by=date
+	&month=2026-11
+	&returns=only
+Authorization: token {{token}}
+
+# {
+#   "data": {
+#     "rows": [
+#       { "period": "2026-11-12", "bills": 1, "total_qty": -2.0, "total_value": -4800.0 }
+#     ],
+#     "fiscal_year": "2026-2027",
+#     "month": "2026-11"
+#   }
+# }
+# Another `returns`: 417, ValidationError "Unknown returns: all".
+
+
+
+
 ### The submitted Sales Invoices posted from from_date to to_date, inclusive
 	# (here one date), in posting order, at most 500: the newest, still oldest
 	# first; `more` says there were older ones too. Without from_date or
-	# to_date, no bound on that side. Sales Person and Customer narrow them as
-	# above.
+	# to_date, no bound on that side. Sales Person, Customer and `returns`
+	# (here include, keeping the returns) narrow them as above.
 GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.sales_view.get_sales_invoices
 	?from_date=2026-11-12
 	&to_date=2026-11-12
+	&returns=include
 Authorization: token {{token}}
 
 # {
@@ -181,7 +208,8 @@ Authorization: token {{token}}
 ### Only the invoices with payment pending (the Sales Invoices page's Payment
 	# Pending): an Outstanding Amount that isn't 0 in whole rupees, as the Daily
 	# Sales report's Pending column shows it, so returns with their credit not
-	# yet settled too. The other filters narrow them as above.
+	# yet settled too, where `returns` keeps them. The other filters narrow
+	# them as above.
 GET {{baseUrl}}/api/v2/method/logicx_biz.logicx_erp.sales_view.get_sales_invoices
 	?from_date=2026-11-01
 	&to_date=2026-11-30

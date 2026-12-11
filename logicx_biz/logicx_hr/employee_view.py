@@ -14,8 +14,9 @@ Duty, the SOP and Employee it is of: once, however many of its periods were
 touched (logicx-front's choice).
 
 Their Sales Invoices are those whose Sales Team's first row is a Sales Person
-whose Employee they are, counted as sales_view counts the Sales report's bills:
-the submitted ones, returns included; drafts and cancelled ones don't.
+whose Employee they are, counted as sales_view counts the Sales report's bills
+with its returns included (`returns` "include"): the submitted ones, returns
+too; drafts and cancelled ones don't.
 
 Employees, Job Activity and Sales Invoices go through `frappe.get_list`, so with
 the user's permissions: PermissionError when they may not read one of them at
@@ -296,7 +297,8 @@ def _sales_persons(employees: list) -> dict:
 
 def _sales(from_date, to_date, sales_person: str) -> int:
 	"""How many submitted Sales Invoices in the range have `sales_person` first
-	in their Sales Team, returns included, as the Sales report counts bills."""
+	in their Sales Team, returns included, as the Sales report counts bills
+	with `returns` "include" (_sales_filters' default)."""
 	rows = frappe.get_list(
 		"Sales Invoice",
 		# aggregates as dicts: this frappe rejects "count(*)" as a string

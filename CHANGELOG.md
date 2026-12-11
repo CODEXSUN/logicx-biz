@@ -11,6 +11,23 @@ a number make one build, dated by its last commit. A version opens with
 **Database Changes** when `bench migrate` changes tables, columns, indexes or
 data for it: what the model sync does, and what each patch does.
 
+## [0.1.139] - 2026-12-10
+
+### Changed
+
+- **`sales_view.get_sales_summary`, `sales_view.get_sales_invoices`,
+  `purchase_view.get_purchase_summary`, `purchase_view.get_purchase_invoices`,
+  `purchase_receipt_view.get_receipt_summary`,
+  `purchase_receipt_view.get_purchase_receipts`,
+  `delivery_note_view.get_delivery_note_summary` and
+  `delivery_note_view.get_delivery_notes`** -- a new `returns` argument, for
+  logicx-front's Returns filter: "exclude", the default, leaves the returns
+  out (Is Return set: credit notes, debit notes, DC and GRN returns);
+  "include" keeps them, as negatives, as these methods did before; and "only"
+  keeps them alone. Any other `returns` is a ValidationError ("Unknown
+  returns: …"). So, without `returns`, they no longer count the returns.
+  `employee_view.get_employee_worked` still counts them in its Sales.
+
 ## [0.1.138] - 2026-12-10
 
 ### Changed
