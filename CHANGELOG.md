@@ -11,6 +11,28 @@ a number make one build, dated by its last commit. A version opens with
 **Database Changes** when `bench migrate` changes tables, columns, indexes or
 data for it: what the model sync does, and what each patch does.
 
+## [0.1.140] - 2026-12-12
+
+### Added
+
+- **`enquiry_view.get_enquiries(from_date, to_date, status, assigned_to,
+  lead_by, group, customer, employee, jobs)`** -- for logicx-front's
+  Enquiries page (Auditing): anyone's Enquiries, newest first, at most 500
+  (`more`), each as `get_enquiry_list`'s rows have it, with the user's own
+  Employee ID as `employee` (None when none is linked). Every argument given
+  narrows them: the Enquiry's Date from `from_date` to `to_date`, inclusive;
+  `status`, a Status Group (New, Pending, Hold or Closed) or "all", and
+  without it the open ones (outside the Closed group); Assigned To and Lead By
+  (Employee IDs), List in (`group`) and Customer. `jobs`, with `employee`
+  (both or neither), picks them as `employee_view` counts that Employee's
+  Jobs: "worked", those they posted Job Activity on, with the dates bounding
+  when it was posted instead of the Enquiry's Date; "assigned", those whose
+  Assigned To they are. Picked through `frappe.get_list`, so with the user's
+  permissions on each Enquiry (and on Job Activity and Employee for
+  "worked"): PermissionError when they may not read Enquiries. An unknown
+  `status` or `jobs`, or only one of `jobs` and `employee`, is a
+  ValidationError.
+
 ## [0.1.139] - 2026-12-10
 
 ### Changed

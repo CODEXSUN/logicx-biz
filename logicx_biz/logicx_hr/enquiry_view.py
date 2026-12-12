@@ -7,6 +7,11 @@ Group and its Job Summary's counts besides.
 
 `get_assignable_employees` lists who the page's Assign To dialog offers.
 
+`get_enquiries` lists anyone's Enquiries, as get_enquiry_list's rows have them,
+for logicx-front's Enquiries page (Auditing, /audit/enquiry): by Date, Status
+Group, Assigned To, Lead By, List in and Customer, or those an Employee worked
+on (posted Job Activity on) or is assigned, as employee_view counts them.
+
 `get_enquiry` reads one Enquiry, the activity posted on it, and who is checked
 in on it, in one call:
 
@@ -28,16 +33,17 @@ Job Execution's start_execution and stop_execution, over REST too.
 Enquiries are read in one query with their Enquiry Status and Job Summary
 (_enquiries), which applies none of the user's permissions: get_enquiry_list
 checks that they may read Enquiries at all, and get_enquiry that they may read
-its Enquiry, so one they may not read is one that is not there. The activity
-and the Job Executions go through `frappe.get_list`, so a user sees only what
-their own permissions allow.
+its Enquiry, so one they may not read is one that is not there. get_enquiries
+picks its Enquiries through `frappe.get_list` first, and reads only those. The
+activity and the Job Executions go through `frappe.get_list`, so a user sees
+only what their own permissions allow.
 """
 
 import frappe
 from frappe import _
 from frappe.query_builder import Order
 from frappe.query_builder.functions import IfNull
-from frappe.utils import escape_html, get_fullname
+from frappe.utils import add_days, escape_html, get_fullname, getdate
 
 from logicx_biz.logicx_hr.doctype.enquiry.enquiry import get_current_employee
 from logicx_biz.logicx_hr.doctype.job_summary.job_summary import COUNT_FIELDS
@@ -45,6 +51,7 @@ from logicx_biz.logicx_hr.member_dashboard import (
 	CLOSED_GROUP,
 	ENQUIRY_FIELDS,
 	TAB_FIELDS,
+	_closed_statuses,
 	_current_employee,
 	_enquiry_view,
 	_titles,
@@ -78,6 +85,17 @@ RUNNING_EXECUTION_FIELDS = ("name", "date", "start_time", "site")
 
 # what the page's Assign To dialog reads of an Employee. a tuple, as above.
 ASSIGNABLE_EMPLOYEE_FIELDS = ("name", "employee_name")
+
+# the Status Groups an Enquiry Status can be in (its status_group's options),
+# which get_enquiries' `status` picks one of
+STATUS_GROUPS = ("New", "Pending", "Hold", CLOSED_GROUP)
+
+# get_enquiries' `status` for every Enquiry, whatever its Status
+ALL_STATUSES = "all"
+
+# get_enquiries' `jobs`, with an `employee`: the Enquiries they worked on (posted
+# Job Activity on) in the range, or whose Assigned To they are
+JOBS = ("worked", "assigned")
 
 
 @frappe.whitelist()
@@ -138,6 +156,88 @@ def get_enquiry_list(tab: str) -> dict:
 		"employee_name": employee.employee_name or employee.name,
 		**_tab(_enquiry_view(rows)),
 	}
+
+
+@frappe.whitelist()
+def get_enquiries(
+	from_date: str | None = None,
+	to_date: str | None = None,
+	status: str | None = None,
+	assigned_to: str | None = None,
+	lead_by: str | None = None,
+	group: str | None = None,
+	customer: str | None = None,
+	employee: str | None = None,
+	jobs: str | None = None,
+) -> dict:
+	"""Anyone's Enquiries, newest first, narrowed by every argument given.
+
+	`from_date` and `to_date` bound the Enquiry's Date, inclusive; without one,
+	no bound on that side. `status` is a Status Group (STATUS_GROUPS): the
+	Enquiries whose Status is in it; or ALL_STATUSES; without it, the open ones,
+	a Status outside the Closed group, as Jobs lists them. `assigned_to` and
+	`lead_by` are Employee IDs (Assigned To, Lead By), `group` an Enquiry Group
+	(List in), `customer` a Customer ID.
+
+	`jobs`, with `employee` (an Employee ID; both or neither), picks the
+	Enquiries as employee_view counts that Employee's Jobs: "worked", those they
+	posted Job Activity on (its owner is their User) in the range, which then
+	bounds when it was posted, from the start of `from_date` to the start of the
+	day after `to_date`, not the Enquiry's Date, as get_employee_worked counts
+	them; "assigned", those whose Assigned To they are, as
+	get_employee_assignments counts them (open ones, without `status`).
+
+	`rows` holds the Enquiries as get_enquiry_list's rows have them, at most
+	ROW_LIMIT, with `more`; `employee` is the user's own Employee ID, or None
+	when none is linked to the user, so the page can show "by me" and "to me".
+	Through get_list, so with the user's permissions: PermissionError when they
+	may not read Enquiries (or, for "worked", Job Activity or Employees) at all,
+	and the records their User Permissions hide are left out.
+	"""
+	if status and status not in (ALL_STATUSES, *STATUS_GROUPS):
+		frappe.throw(_("Unknown status: {0}").format(escape_html(status)))
+	if jobs and jobs not in JOBS:
+		frappe.throw(_("Unknown jobs: {0}").format(escape_html(jobs)))
+	if bool(jobs) != bool(employee):
+		frappe.throw(_("Give both jobs and employee, or neither."))
+	frappe.has_permission("Enquiry", throw=True)
+	# getdate(None) would be today
+	from_date = getdate(from_date) if from_date else None
+	to_date = getdate(to_date) if to_date else None
+
+	filters = _status_filters(status)
+	for field, value in (
+		("assigned_to_employee", assigned_to),
+		("user_employee", lead_by),
+		("group", group),
+		("customer", customer),
+	):
+		if value:
+			filters.append([field, "=", value])
+	if jobs == "worked":
+		filters.append(["name", "in", _worked_on(employee, from_date, to_date)])
+	else:
+		if jobs == "assigned":
+			filters.append(["assigned_to_employee", "=", employee])
+		if from_date:
+			filters.append(["date", ">=", from_date])
+		if to_date:
+			filters.append(["date", "<=", to_date])
+
+	names = []
+	# an empty "in" list matches nothing: a Status Group no Status is in, or an
+	# Employee who worked on none
+	if all(value for _field, operator, value in filters if operator == "in"):
+		names = frappe.get_list(
+			"Enquiry", filters=filters, pluck="name", order_by=ORDER_BY, limit=ROW_LIMIT + 1
+		)
+	# their Status Group and Job Summary counts, as get_enquiry_list reads them:
+	# only for the Enquiries get_list has let the user see
+	rows = []
+	if names:
+		rows = _enquiries(ENQUIRY_FIELDS, lambda enquiry, status: enquiry.name.isin(names), len(names))
+	me = _current_employee()
+	return {"employee": me.name if me else None, **_tab(_enquiry_view(rows))}
 
 
 @frappe.whitelist()
@@ -213,6 +313,42 @@ def _enquiries(fields: tuple, where, limit: int, doctype: str = ENQUIRY_JOB_TYPE
 		.limit(limit)
 		.run(as_dict=True)
 	)
+
+
+def _status_filters(status: str | None) -> list:
+	"""get_list filters for get_enquiries' `status`: a Status Group's Enquiry
+	Statuses (an empty "in" list when none is in it), none for ALL_STATUSES, or,
+	without one, the Statuses outside the Closed group, as
+	employee_view._assigned leaves the closed ones out."""
+	if status == ALL_STATUSES:
+		return []
+	if status:
+		# get_all, as _closed_statuses reads them
+		statuses = frappe.get_all("Enquiry Status", filters={"status_group": status}, pluck="name")
+		return [["status", "in", statuses]]
+	closed = _closed_statuses()
+	# no Status in the group, nothing to leave out
+	return [["status", "not in", closed]] if closed else []
+
+
+def _worked_on(employee: str, from_date, to_date) -> list:
+	"""The Enquiries `employee` posted Job Activity on in the range, by name, as
+	employee_view._touched_by_user finds them: its owner is their User, and its
+	creation is from the start of `from_date` to the start of the day after
+	`to_date` (either may be None: no bound on that side). get_list, so with the
+	user's permissions on Employee and Job Activity. None of them without a
+	User."""
+	user = next(iter(frappe.get_list("Employee", filters={"name": employee}, pluck="user_id")), None)
+	if not user:
+		return []
+	filters = [["job_type", "=", ENQUIRY_JOB_TYPE], ["owner", "=", user]]
+	# creation is a datetime: the range's last day runs up to the next one's start
+	if from_date:
+		filters.append(["creation", ">=", f"{from_date} 00:00:00"])
+	if to_date:
+		filters.append(["creation", "<", f"{add_days(to_date, 1)} 00:00:00"])
+	rows = frappe.get_list("Job Activity", fields=["job_id"], filters=filters, distinct=True)
+	return [row.job_id for row in rows]
 
 
 def _activity(job_type: str, job_id: str) -> list:
