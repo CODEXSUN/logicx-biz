@@ -11,6 +11,19 @@ a number make one build, dated by its last commit. A version opens with
 **Database Changes** when `bench migrate` changes tables, columns, indexes or
 data for it: what the model sync does, and what each patch does.
 
+## [0.1.142] - 2026-12-12
+
+### Changed
+
+- **`employee_view.get_employee_worked`** -- each row has new `leads` and
+  `task_leads`, for the Leads and Task Leads cards on logicx-front's Employee
+  page: how many Enquiries and Job Tasks the Employee is the Lead By
+  (`user_employee`) of whose Date is in the range, whatever their Status,
+  closed ones too. Read through `frappe.get_list`, so with the user's
+  permissions: a user who may not read Enquiries or Job Tasks now gets
+  PermissionError from the method, and the records their User Permissions
+  hide aren't counted.
+
 ## [0.1.141] - 2026-12-12
 
 ### Changed

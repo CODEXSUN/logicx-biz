@@ -6,8 +6,9 @@
 	# estimate, a sub task); a Duty counts once, however many of its Duty
 	# Reportings were touched. `hours` sums the Hours of their Completed Job
 	# Executions (check-in to check-out, on any job) whose Date is in the
-	# range, unrounded. `sales` counts the
-	# submitted Sales Invoices, returns included, whose Sales Team's first row is
+	# range, unrounded. `leads` and `task_leads` count the Enquiries and Job
+	# Tasks whose Lead By they are and whose Date is in the range, any Status.
+	# `sales` counts the submitted Sales Invoices, returns included, whose Sales Team's first row is
 	# one of their `sales_persons` (the Sales Persons whose Employee they are).
 	# Without from_date or to_date, no bound on that side; without both, every
 	# date's.
@@ -28,6 +29,8 @@ Authorization: token {{token}}
 #         "tasks": 2,
 #         "duties": 1,
 #         "hours": 0,
+#         "leads": 3,
+#         "task_leads": 0,
 #         "sales": 0
 #       },
 #       {
@@ -39,6 +42,8 @@ Authorization: token {{token}}
 #         "tasks": 1,
 #         "duties": 3,
 #         "hours": 7.5,
+#         "leads": 2,
+#         "task_leads": 1,
 #         "sales": 6
 #       }
 #     ],
@@ -46,9 +51,8 @@ Authorization: token {{token}}
 #   }
 # }
 # `me` says the Employee's User is the one logged in.
-# A user who may not read Employees, Job Activity, Job Executions or Sales
-# Invoices: 403,
-# PermissionError.
+# A user who may not read Employees, Job Activity, Job Executions, Enquiries,
+# Job Tasks or Sales Invoices: 403, PermissionError.
 
 
 

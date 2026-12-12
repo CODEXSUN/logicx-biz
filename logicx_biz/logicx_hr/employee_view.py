@@ -3,8 +3,9 @@
 
 `get_employee_worked`: for each active Employee with a User, what they did in a
 date range: how many Enquiries (`jobs`), Job Tasks (`tasks`) and Duties
-(`duties`) they touched, how many hours they checked in for (`hours`), and
-how many Sales Invoices they made (`sales`).
+(`duties`) they touched, how many hours they checked in for (`hours`), how
+many Enquiries (`leads`) and Job Tasks (`task_leads`) they are the Lead By of,
+and how many Sales Invoices they made (`sales`).
 
 They touched a job when they posted a Job Activity on it: a comment, a check-in
 or check-out, a photo or document, a location, an estimate or a sub task.
@@ -19,15 +20,19 @@ check-out) whose Date, the day they checked in, is in the range, summed: on
 any job, an Enquiry, Job Task, Duty Reporting, Customer or Supplier
 (logicx-front's choices). A Running or Cancelled one has none.
 
+Their leads are the Enquiries and Job Tasks whose Lead By (`user_employee`) they
+are and whose Date is in the range, whatever their Status, closed ones too
+(logicx-front's choices), as Leads and Task Leads list them by Lead By.
+
 Their Sales Invoices are those whose Sales Team's first row is a Sales Person
 whose Employee they are, counted as sales_view counts the Sales report's bills
 with its returns included (`returns` "include"): the submitted ones, returns
 too; drafts and cancelled ones don't.
 
-Employees, Job Activity, Job Executions and Sales Invoices go through
-`frappe.get_list`, so with the user's permissions: PermissionError when they
-may not read one of them at all, and the records their User Permissions hide
-are left out. The Duty Reportings of the Job Activity get_list let them see,
+Employees, Job Activity, Job Executions, Enquiries, Job Tasks and Sales
+Invoices go through `frappe.get_list`, so with the user's permissions:
+PermissionError when they may not read one of them at all, and the records
+their User Permissions hide are left out. The Duty Reportings of the Job Activity get_list let them see,
 and which Employee each Sales Person is, are read with `get_all`.
 
 `get_employee_assignments`: for the same Employees, what is assigned to them
@@ -68,8 +73,10 @@ def get_employee_worked(from_date: str | None = None, to_date: str | None = None
 	(whether its User is the one logged in), `sales_persons` (the Sales Persons
 	whose Employee they are, A to Z), `jobs`, `tasks` and `duties` (how many
 	Enquiries, Job Tasks and Duties they touched), `hours` (their Completed Job
-	Executions' Hours, summed, unrounded) and `sales` (how many Sales Invoices
-	they made), by name, at most EMPLOYEE_LIMIT, with `more`.
+	Executions' Hours, summed, unrounded), `leads` and `task_leads` (how many
+	Enquiries and Job Tasks dated in the range they are the Lead By of, any
+	Status) and `sales` (how many Sales Invoices they made), by name, at most
+	EMPLOYEE_LIMIT, with `more`.
 	"""
 	# getdate(None) would be today
 	from_date = getdate(from_date) if from_date else None
@@ -78,6 +85,8 @@ def get_employee_worked(from_date: str | None = None, to_date: str | None = None
 	employees, more = _active_employees()
 	touched = _touched_by_user(from_date, to_date)
 	hours = _hours(from_date, to_date)
+	leads = _count_by(ENQUIRY_JOB_TYPE, "user_employee", from_date=from_date, to_date=to_date)
+	task_leads = _count_by(JOB_TASK, "user_employee", from_date=from_date, to_date=to_date)
 	sales_persons = _sales_persons([employee.name for employee in employees])
 
 	rows = []
@@ -94,6 +103,8 @@ def get_employee_worked(from_date: str | None = None, to_date: str | None = None
 				"tasks": len(jobs.get(JOB_TASK, ())),
 				"duties": len(jobs.get(DUTY_REPORTING_JOB_TYPE, ())),
 				"hours": hours.get(employee.name, 0),
+				"leads": leads.get(employee.name, 0),
+				"task_leads": task_leads.get(employee.name, 0),
 				"sales": sum(_sales(from_date, to_date, name) for name in own_sales_persons),
 			}
 		)
@@ -112,10 +123,10 @@ def get_employee_assignments() -> dict:
 	"""
 	employees, more = _active_employees()
 	closed = _closed_statuses()
-	jobs = _assigned(ENQUIRY_JOB_TYPE, "assigned_to_employee", closed)
-	tasks = _assigned(JOB_TASK, "assigned_to_employee", closed)
+	jobs = _count_by(ENQUIRY_JOB_TYPE, "assigned_to_employee", closed)
+	tasks = _count_by(JOB_TASK, "assigned_to_employee", closed)
 	# a Duty has no Status: each one counts
-	duties = _assigned("Duty", "employee")
+	duties = _count_by("Duty", "employee")
 
 	rows = [
 		{
@@ -229,23 +240,29 @@ def _active_employees() -> tuple[list, bool]:
 	return employees[:EMPLOYEE_LIMIT], len(employees) > EMPLOYEE_LIMIT
 
 
-def _assigned(doctype: str, field: str, closed: list | None = None) -> dict:
+def _count_by(doctype: str, field: str, closed: list | None = None, from_date=None, to_date=None) -> dict:
 	"""{Employee: how many `doctype` records have them in `field`}; with
-	`closed`, leaving out those whose Status is one of them. get_list, so with
-	the user's permissions: PermissionError when they may not read `doctype`
-	at all, and the records their User Permissions hide aren't counted."""
+	`closed`, leaving out those whose Status is one of them; with `from_date`
+	or `to_date`, only those whose Date is from one to the other, inclusive.
+	get_list, so with the user's permissions: PermissionError when they may not
+	read `doctype` at all, and the records their User Permissions hide aren't
+	counted."""
 	filters = [[field, "is", "set"]]
 	# no Status in the group, nothing to leave out
 	if closed:
 		filters.append(["status", "not in", closed])
+	if from_date:
+		filters.append(["date", ">=", str(from_date)])
+	if to_date:
+		filters.append(["date", "<=", str(to_date)])
 	rows = frappe.get_list(
 		doctype,
 		# the aggregate as a dict: this frappe rejects "count(*)" as a string
-		fields=[field, {"COUNT": "*", "as": "assigned"}],
+		fields=[field, {"COUNT": "*", "as": "records"}],
 		filters=filters,
 		group_by=field,
 	)
-	return {row[field]: cint(row.assigned) for row in rows}
+	return {row[field]: cint(row.records) for row in rows}
 
 
 def _touched_by_user(from_date, to_date) -> dict:
