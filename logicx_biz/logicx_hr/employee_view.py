@@ -3,7 +3,8 @@
 
 `get_employee_worked`: for each active Employee with a User, what they did in a
 date range: how many Enquiries (`jobs`), Job Tasks (`tasks`) and Duties
-(`duties`) they touched, and how many Sales Invoices they made (`sales`).
+(`duties`) they touched, how many hours they checked in for (`hours`), and
+how many Sales Invoices they made (`sales`).
 
 They touched a job when they posted a Job Activity on it: a comment, a check-in
 or check-out, a photo or document, a location, an estimate or a sub task.
@@ -13,16 +14,21 @@ Status Change post none, so they don't count. A Duty Reporting counts for its
 Duty, the SOP and Employee it is of: once, however many of its periods were
 touched (logicx-front's choice).
 
+Their hours are the Hours of their Completed Job Executions (check-in to
+check-out) whose Date, the day they checked in, is in the range, summed: on
+any job, an Enquiry, Job Task, Duty Reporting, Customer or Supplier
+(logicx-front's choices). A Running or Cancelled one has none.
+
 Their Sales Invoices are those whose Sales Team's first row is a Sales Person
 whose Employee they are, counted as sales_view counts the Sales report's bills
 with its returns included (`returns` "include"): the submitted ones, returns
 too; drafts and cancelled ones don't.
 
-Employees, Job Activity and Sales Invoices go through `frappe.get_list`, so with
-the user's permissions: PermissionError when they may not read one of them at
-all, and the records their User Permissions hide are left out. The Duty
-Reportings of the Job Activity get_list let them see, and which Employee each
-Sales Person is, are read with `get_all`.
+Employees, Job Activity, Job Executions and Sales Invoices go through
+`frappe.get_list`, so with the user's permissions: PermissionError when they
+may not read one of them at all, and the records their User Permissions hide
+are left out. The Duty Reportings of the Job Activity get_list let them see,
+and which Employee each Sales Person is, are read with `get_all`.
 
 `get_employee_assignments`: for the same Employees, what is assigned to them
 now: how many open Enquiries (`jobs`) and Job Tasks (`tasks`) they are the
@@ -39,7 +45,7 @@ User enabled for Active and disabled for the rest.
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, cint, getdate
+from frappe.utils import add_days, cint, flt, getdate
 
 from logicx_biz.logicx_erp.sales_view import _filters as _sales_filters
 from logicx_biz.logicx_hr.duty_view import DUTY_REPORTING_JOB_TYPE
@@ -61,8 +67,9 @@ def get_employee_worked(from_date: str | None = None, to_date: str | None = None
 	`rows` holds each Employee's `employee` (its ID), `employee_name`, `me`
 	(whether its User is the one logged in), `sales_persons` (the Sales Persons
 	whose Employee they are, A to Z), `jobs`, `tasks` and `duties` (how many
-	Enquiries, Job Tasks and Duties they touched) and `sales` (how many Sales
-	Invoices they made), by name, at most EMPLOYEE_LIMIT, with `more`.
+	Enquiries, Job Tasks and Duties they touched), `hours` (their Completed Job
+	Executions' Hours, summed, unrounded) and `sales` (how many Sales Invoices
+	they made), by name, at most EMPLOYEE_LIMIT, with `more`.
 	"""
 	# getdate(None) would be today
 	from_date = getdate(from_date) if from_date else None
@@ -70,6 +77,7 @@ def get_employee_worked(from_date: str | None = None, to_date: str | None = None
 
 	employees, more = _active_employees()
 	touched = _touched_by_user(from_date, to_date)
+	hours = _hours(from_date, to_date)
 	sales_persons = _sales_persons([employee.name for employee in employees])
 
 	rows = []
@@ -85,6 +93,7 @@ def get_employee_worked(from_date: str | None = None, to_date: str | None = None
 				"jobs": len(jobs.get(ENQUIRY_JOB_TYPE, ())),
 				"tasks": len(jobs.get(JOB_TASK, ())),
 				"duties": len(jobs.get(DUTY_REPORTING_JOB_TYPE, ())),
+				"hours": hours.get(employee.name, 0),
 				"sales": sum(_sales(from_date, to_date, name) for name in own_sales_persons),
 			}
 		)
@@ -277,6 +286,27 @@ def _touched_by_user(from_date, to_date) -> dict:
 		if job:
 			touched.setdefault(row.owner, {}).setdefault(row.job_type, set()).add(job)
 	return touched
+
+
+def _hours(from_date, to_date) -> dict:
+	"""{Employee: the Hours of their Completed Job Executions whose Date is in
+	the range, summed}, on any job. get_list, so with the user's permissions:
+	PermissionError when they may not read Job Executions at all, and those
+	their User Permissions hide aren't counted."""
+	filters = [["status", "=", "Completed"]]
+	if from_date:
+		filters.append(["date", ">=", str(from_date)])
+	if to_date:
+		filters.append(["date", "<=", str(to_date)])
+	rows = frappe.get_list(
+		"Job Execution",
+		# aggregates as dicts: this frappe rejects "sum(hours)" as a string
+		fields=["employee", {"SUM": "hours", "as": "hours"}],
+		filters=filters,
+		group_by="employee",
+	)
+	# to Hours' precision, so a sum comes back as 57.5, never 57.4999...
+	return {row.employee: flt(row.hours, 2) for row in rows}
 
 
 def _sales_persons(employees: list) -> dict:

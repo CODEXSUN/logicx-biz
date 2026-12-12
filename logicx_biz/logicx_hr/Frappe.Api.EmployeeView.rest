@@ -4,7 +4,9 @@
 	# `duties` count the Enquiries, Job Tasks and Duties they posted Job
 	# Activity on (a comment, a check-in or check-out, a photo, a location, an
 	# estimate, a sub task); a Duty counts once, however many of its Duty
-	# Reportings were touched. `sales` counts the
+	# Reportings were touched. `hours` sums the Hours of their Completed Job
+	# Executions (check-in to check-out, on any job) whose Date is in the
+	# range, unrounded. `sales` counts the
 	# submitted Sales Invoices, returns included, whose Sales Team's first row is
 	# one of their `sales_persons` (the Sales Persons whose Employee they are).
 	# Without from_date or to_date, no bound on that side; without both, every
@@ -25,6 +27,7 @@ Authorization: token {{token}}
 #         "jobs": 0,
 #         "tasks": 2,
 #         "duties": 1,
+#         "hours": 0,
 #         "sales": 0
 #       },
 #       {
@@ -35,6 +38,7 @@ Authorization: token {{token}}
 #         "jobs": 4,
 #         "tasks": 1,
 #         "duties": 3,
+#         "hours": 7.5,
 #         "sales": 6
 #       }
 #     ],
@@ -42,7 +46,8 @@ Authorization: token {{token}}
 #   }
 # }
 # `me` says the Employee's User is the one logged in.
-# A user who may not read Employees, Job Activity or Sales Invoices: 403,
+# A user who may not read Employees, Job Activity, Job Executions or Sales
+# Invoices: 403,
 # PermissionError.
 
 

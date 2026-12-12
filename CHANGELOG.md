@@ -11,6 +11,19 @@ a number make one build, dated by its last commit. A version opens with
 **Database Changes** when `bench migrate` changes tables, columns, indexes or
 data for it: what the model sync does, and what each patch does.
 
+## [0.1.141] - 2026-12-12
+
+### Changed
+
+- **`employee_view.get_employee_worked`** -- each row has a new `hours`, for
+  logicx-front's Action Hours on Employees Worked and the Employee page: the
+  Hours of the Employee's Completed Job Executions whose Date (the day they
+  checked in) is in the range, summed, on any job (Enquiry, Job Task, Duty
+  Reporting, Customer or Supplier), unrounded. Read through
+  `frappe.get_list`, so with the user's permissions: a user who may not read
+  Job Executions now gets PermissionError from the method (Job Execution's
+  read roles are Job Activity's, which it already needed).
+
 ## [0.1.140] - 2026-12-12
 
 ### Added
